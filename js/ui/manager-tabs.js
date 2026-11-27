@@ -109,6 +109,64 @@ MGR_ACTS.open = (mgr, d) => {
 // ---------------------------------------------
 // 2. 선수단 탭: 1군 등록과 말소
 // ---------------------------------------------
+let mgrSquadDetail = false; // 세부 기록 칸을 펼쳤는지
+
+// 세부 기록 칸. 1군 기록이 없으면 퓨처스 기록(p.fline)을 회색으로
+function mgrDetailCols(bat) {
+  const get = (p) =>
+    p.line && (bat ? p.line.PA : p.line.outs) ? { l: p.line, f: false } : p.fline && (bat ? p.fline.PA : p.fline.outs) ? { l: p.fline, f: true } : null;
+  const col = (th, f) => ({
+    th,
+    td: (p) => {
+      const x = get(p);
+      if (!x) return "-";
+      const v = f(x.l);
+      return x.f ? `<small class="farm">${v}</small>` : v;
+    },
+  });
+  const per9 = (n, outs) => (outs ? ((n * 27) / outs).toFixed(1) : "-");
+  if (bat)
+    return [
+      col("경기", (l) => l.G),
+      col("타석", (l) => l.PA),
+      col("안타", (l) => l.H),
+      col("2루타", (l) => l.D),
+      col("3루타", (l) => l.T),
+      col("홈런", (l) => l.HR),
+      col("타점", (l) => l.RBI),
+      col("득점", (l) => l.R),
+      col("볼넷", (l) => l.BB),
+      col("삼진", (l) => l.K),
+      col("도루", (l) => l.SB),
+      col("출루율", (l) => fmtRate(l.OBP)),
+      col("장타율", (l) => fmtRate(l.SLG)),
+      col("OPS", (l) => fmtRate(l.OPS)),
+      col("WAR", (l) => round(l.WAR || 0, 1)),
+    ];
+  return [
+    col("경기", (l) => l.G),
+    col("이닝", (l) => fmtInnings(l.outs)),
+    col("승", (l) => l.W),
+    col("패", (l) => l.L),
+    col("세이브", (l) => l.SV),
+    col("홀드", (l) => l.HLD || 0),
+    col("피안타", (l) => l.H),
+    col("피홈런", (l) => l.HR),
+    col("볼넷", (l) => l.BB),
+    col("탈삼진", (l) => l.K),
+    col("K/9", (l) => per9(l.K, l.outs)),
+    col("BB/9", (l) => per9(l.BB, l.outs)),
+    col("평균자책", (l) => l.ERA.toFixed(2)),
+    col("WHIP", (l) => l.WHIP.toFixed(2)),
+    col("WAR", (l) => round(l.WAR || 0, 1)),
+  ];
+}
+
+MGR_ACTS.squadDetail = (mgr, d) => {
+  mgrSquadDetail = d.v === "1";
+  return "view";
+};
+
 MGR_TABS.squad = (mgr) => {
   const my = mgrMy(mgr);
   if (!my) return mgrNoTeam();
@@ -126,15 +184,18 @@ MGR_TABS.squad = (mgr) => {
   const on = my.players.filter(mgrCanPlay);
   const farm = my.players.filter((p) => p.lv === 2 && !p.il);
   const hurt = my.players.filter((p) => p.il);
-  const down = [{ th: "", td: (p) => `<button class="mini secondary" data-act="down" data-id="${p.id}">말소</button>` }];
-  const up = [{ th: "", td: (p) => `<button class="mini" data-act="up" data-id="${p.id}">등록</button>` }];
+  const down = [{ th: "", td: (p) => `<button class="mini secondary" data-act="down" data-id="${p.id}">말소</button>`, lead: mgrSquadDetail }];
+  const up = [{ th: "", td: (p) => `<button class="mini" data-act="up" data-id="${p.id}">등록</button>`, lead: mgrSquadDetail }];
+  const more = (bat, btn) => (mgrSquadDetail ? [...btn, ...mgrDetailCols(bat)] : btn);
   let html = mgrNoteHtml();
+  html += `<p class="mgr-btns"><button class="mini${mgrSquadDetail ? " secondary" : ""}" data-act="squadDetail" data-v="0">기본</button><button class="mini${mgrSquadDetail ? "" : " secondary"}" data-act="squadDetail" data-v="1">세부 기록</button></p>`;
+  if (mgrSquadDetail) html += `<p class="small">표는 옆으로 밀어서 봐요. 2군 선수는 퓨처스 기록이 작은 글씨로 나와요.</p>`;
   html += `<p class="small">1군 <b>${on.length}/${mgrActiveLimit(mgr)}</b>명 · 전체 ${my.players.length}명. 이름을 누르면 능력치와 지난 기록이 나와요. 말소한 선수는 그달에는 다시 못 올려요.</p>`;
-  html += `<h3>1군 타자 <small>${on.filter((p) => p.bat).length}명</small></h3>${mgrPlayerTable(mgr, my, sorted(on.filter((p) => p.bat)), true, down)}`;
-  html += `<h3>1군 투수 <small>${on.filter((p) => !p.bat).length}명</small></h3>${mgrPlayerTable(mgr, my, sorted(on.filter((p) => !p.bat)), true, down)}`;
+  html += `<h3>1군 타자 <small>${on.filter((p) => p.bat).length}명</small></h3>${mgrPlayerTable(mgr, my, sorted(on.filter((p) => p.bat)), true, more(true, down))}`;
+  html += `<h3>1군 투수 <small>${on.filter((p) => !p.bat).length}명</small></h3>${mgrPlayerTable(mgr, my, sorted(on.filter((p) => !p.bat)), true, more(false, down))}`;
   if (hurt.length) html += `<h3>부상자 명단 <small>${hurt.length}명</small></h3>${mgrPlayerTable(mgr, my, hurt, true)}`;
-  html += `<h3>2군 타자 <small>${farm.filter((p) => p.bat).length}명</small></h3>${mgrPlayerTable(mgr, my, sorted(farm.filter((p) => p.bat)), true, up)}`;
-  html += `<h3>2군 투수 <small>${farm.filter((p) => !p.bat).length}명</small></h3>${mgrPlayerTable(mgr, my, sorted(farm.filter((p) => !p.bat)), true, up)}`;
+  html += `<h3>2군 타자 <small>${farm.filter((p) => p.bat).length}명</small></h3>${mgrPlayerTable(mgr, my, sorted(farm.filter((p) => p.bat)), true, more(true, up))}`;
+  html += `<h3>2군 투수 <small>${farm.filter((p) => !p.bat).length}명</small></h3>${mgrPlayerTable(mgr, my, sorted(farm.filter((p) => !p.bat)), true, more(false, up))}`;
   return html;
 };
 
@@ -286,7 +347,11 @@ MGR_TABS.stats = (mgr) => {
     num("경기", (l) => l.G),
     num("타석", (l) => l.PA),
     num("타점", (l) => l.RBI),
+    num("볼넷", (l) => l.BB),
+    num("삼진", (l) => l.K),
     num("도루", (l) => l.SB),
+    num("출루율", (l) => fmtRate(l.OBP)),
+    num("장타율", (l) => fmtRate(l.SLG)),
     num("OPS", (l) => fmtRate(l.OPS)),
     num("WAR", (l) => round(l.WAR, 1)),
   ])}`;
@@ -295,7 +360,9 @@ MGR_TABS.stats = (mgr) => {
     num("패", (l) => l.L),
     num("홀드", (l) => l.HLD),
     num("이닝", (l) => fmtInnings(l.outs)),
+    num("볼넷", (l) => l.BB),
     num("탈삼진", (l) => l.K),
+    num("피홈런", (l) => l.HR),
     num("WHIP", (l) => l.WHIP.toFixed(2)),
     num("WAR", (l) => round(l.WAR, 1)),
   ])}`;

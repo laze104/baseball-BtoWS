@@ -10,7 +10,8 @@ function realParse(team, line) {
   return line.split(";").map((s) => {
     const [raw, pos, born, ovr] = s.split("/");
     const frn = raw[0] === "*" ? 1 : raw[0] === "+" ? 2 : 0;
-    return { name: frn ? raw.slice(1) : raw, team, pos, born: Number(born), ovr: Number(ovr) || 0, frn, bat: REAL_BAT(pos) };
+    const ys = raw[0] === "~" ? 1 : 0; // 육성선수
+    return { name: frn || ys ? raw.slice(1) : raw, team, pos, born: Number(born), ovr: Number(ovr) || 0, frn, ys, bat: REAL_BAT(pos) };
   });
 }
 
@@ -35,6 +36,23 @@ function realName(league, year, team, bat) {
   if (!all.length) return "";
   const mine = team ? all.filter((r) => r.team === team) : [];
   return pick(mine.length ? mine : all).name;
+}
+
+// 외국인·아시아쿼터 교체 후보 (감독 모드 front.js mgrSwapForeign). 아시아쿼터는 NPB 30대 선수도 후보
+// taken: 지금 리그에 있는 이름들. 같은 자리 먼저, 없으면 타자·투수만 맞춤. 없으면 null
+function realForeign(frn, year, bat, pos, taken) {
+  const pool = realParse("", frn === 2 ? REAL_ASIA_POOL : REAL_FRN_POOL);
+  if (frn === 2)
+    pool.push(
+      ...realList("NPB")
+        .filter((r) => year - r.born >= 30)
+        .map((r) => ({ ...r, ovr: 60 })),
+    );
+  const kbo = new Set(realList("KBO").map((r) => r.name));
+  const ok = pool.filter((r) => r.bat === bat && realActive(r, year) && year - r.born <= 35 && !kbo.has(r.name) && !taken.has(r.name));
+  if (!ok.length) return null;
+  const same = ok.filter((r) => r.pos === pos);
+  return pick(same.length ? same : ok);
 }
 
 // 가상 이름이 실제 선수와 겹치지 않게 (manager roster.js mgrFreshName)

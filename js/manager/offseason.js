@@ -19,7 +19,7 @@ function mgrArchive(p, team, year) {
   const base = { y: year, t: mgrShort(team.name), G: l.G, WAR: round(l.WAR, 1) };
   p.hist.push(
     p.bat
-      ? { ...base, PA: l.PA, AVG: l.AVG, HR: l.HR, RBI: l.RBI, SB: l.SB, OPS: l.OPS }
+      ? { ...base, PA: l.PA, AVG: l.AVG, HR: l.HR, RBI: l.RBI, SB: l.SB, OBP: round(l.OBP, 3), SLG: round(l.SLG, 3), OPS: l.OPS, BB: l.BB, K: l.K }
       : { ...base, W: l.W, L: l.L, SV: l.SV, HLD: l.HLD || 0, outs: l.outs, ERA: l.ERA, WHIP: round(l.WHIP, 2) },
   );
   if (p.hist.length > 8) p.hist.shift();

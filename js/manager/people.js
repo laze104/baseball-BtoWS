@@ -607,6 +607,12 @@ const MGR_HANDLERS = {
     return { title: names[opt], text: set.text, tone: "" };
   },
 
+  // 가을야구 한 경기 (season.js mgrPostGamePlay)
+  postGame(mgr, item, opt) {
+    return mgrPostGamePlay(mgr, Number(opt), item.data.osp) || { title: "경기 없음", text: "", tone: "" };
+  },
+
+  // 예전 저장에 남은 운영 방침·1차전 선발 질문 (v32부터 안 물어봄)
   series(mgr, item, opt) {
     mgr.season.post.plan = opt;
     const names = { normal: "순리대로", ace: "에이스 당겨쓰기", pen: "불펜 총력전", bats: "작전 야구" };

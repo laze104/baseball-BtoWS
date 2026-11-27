@@ -233,9 +233,25 @@ function mgrMilButtons(mgr, p) {
   return `<span class="mgr-btns">${b.join("")}</span>`;
 }
 
+// 코치에게 맡기기가 켜져 있으면 남은 상무 지원 자리를 코치가 채움 (나이 많은 미필부터, 1군 주축은 빼고)
+function mgrAutoSangmu(mgr) {
+  const my = mgrMy(mgr);
+  const O = mgr.season && mgr.season.off;
+  if (!my || !mgr.auto || !O) return [];
+  const core = new Set([...my.lineup.map((s) => s.id), ...my.rot, my.closer, ...my.setup]);
+  const cands = my.players.filter((p) => !mgrSangmuCheck(mgr, p) && !core.has(p.id)).sort((a, b) => b.age - a.age || mgrOvr(b) - mgrOvr(a));
+  const news = [];
+  for (const p of cands) {
+    if ((O.sangmu || 0) >= MGR_DEV.sangmu) break;
+    const r = mgrApplySangmu(mgr, p.id);
+    news.push(r.ok ? `🎖️ ${p.name} 상무 합격 (코치진이 지원, ${mgr.year + 2}년 여름 복귀)` : `🎖️ ${p.name} 상무 불합격 (코치진이 지원)`);
+  }
+  return news;
+}
+
 // 겨울 끝 (mgrEndOffseason): 만 28세 미필은 현역 입대, 다른 구단은 유망주 몇 명을 상무에 보냄. 내 구단 소식을 돌려줌
 function mgrMilWinter(mgr) {
-  const news = [];
+  const news = mgrAutoSangmu(mgr);
   const [lo, hi] = MGR_DEV.milAge;
   for (const team of mgrTeams(mgr)) {
     const mine = team.name === mgr.team;

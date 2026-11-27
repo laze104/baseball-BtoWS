@@ -252,7 +252,9 @@ halfBreak   구간 사이 메일: (전반기 끝) 올스타 발표 → 재활 �
 - 비시즌 (offseason.js): 사인앤트레이드 (`mgrSignTradeIn/Out`), 홀수 해 2차 드래프트 (`mgrDraft2`, 35인 보호), FA 보상선수 20인 보호, 단장에게 FA 자금 요청 (`mgrRequestFunds`)
   - 보호 명단은 알림 탭에서 직접 짬 (`mgr.prot.p20 / p35`). 빈 자리는 코치가 가치 순으로 채움 (`mgrProtSet`)
 - 외국인 교체 (front.js): 시즌 중 2번, 8월 15일 마감 (`MGR_FRN_SWAP`). 단장이 성적을 보고 들어줄지 정함
-- 가을야구: 내 시리즈마다 미디어데이(손가락으로 몇 차전에서 끝낼지) → 1차전 선발 → 운영 방침을 고름 (season.js `mgrSeriesAsk`)
+- 가을야구: 내 시리즈는 미디어데이(손가락으로 몇 차전에서 끝낼지, `mgrSeriesAsk`) 뒤 한 경기씩 선발을 고름 (`mgrPostGameAsk` → `postGame` → `mgrPostGamePlay`)
+  - 등판 간격은 `P.last[선수 id]` 와 경기 번호 `P.gn` (시리즈 사이 2일). 3경기 쉬고 나오면 짧은 휴식 보정, 그보다 덜 쉬면 못 나옴
+  - 다른 구단 시리즈는 예전처럼 한 번에 (`mgrSeriesEnd` 공통)
   - 기록은 `mgr.trades` (리그 전체 최근 30건)
 - 육성 (develop.js, 육성 탭): 만 25세 이하는 매달 `mgrGrowTeam` 으로 큼
   - 크는 양 = 잠재력까지 남은 거리 × `MGR_DEV.rate` × 출전 비중(`p.mpt`) × 집중 육성 × 감독 육성 효과
@@ -261,6 +263,7 @@ halfBreak   구간 사이 메일: (전반기 끝) 올스타 발표 → 재활 �
   - 그래서 비시즌 성장(`mgrAgeUp`)은 만 25세 이하만 예전보다 작게 함
   - 병역 `p.mil`: 상무(비시즌, 3명까지 지원)·현역(비시즌에 직접 보내거나, 만 28세 미필은 강제)으로 가면 `team.army` 로 빠졌다가 2년 뒤 올스타 휴식기에 2군으로 복귀
   - 아시안게임(2026년부터 4년마다) 금메달이면 대표팀 미필 선수 병역 혜택
+  - 엔트리 자동 관리(`mgr.auto`)가 켜져 있으면 겨울 끝에 남은 상무 자리를 코치가 채움 (`mgrAutoSangmu`)
 - 코치진 (coach.js): `team.coaches[보직] = { name, age, abil, bio, y }`. 능력 60이 평균, `mgrCoachK` = (능력-60)/20
   - 타격·투수·배터리 → `mgrMod` 컨디션, 2군 감독·타격·투수 → `mgrGrowTeam` 성장 배율, 트레이닝 → 부상 위험, 수석 → 승률 조금
   - 시즌 중 한 번 개편 (`mgrCoachShake`, 다음 달 +1). 단장 '코치 교체 요구'(stages.js t3)를 받아들이면 타격·투수 코치가 바뀜
@@ -275,6 +278,8 @@ halfBreak   구간 사이 메일: (전반기 끝) 올스타 발표 → 재활 �
   - 외국인: 신규 100만 달러, 재계약 180만, 3명 합계 400만 달러 (`MGR_FRN_CAP`, 시즌 중 교체는 남은 달만큼)
   - 연봉 협상 (`mgrNegoAsk`): 작년 WAR 2 넘는 선수 3명까지. 버티면 캠프 지각(`p.late`, 4월 컨디션 -2.5), 끝까지 가면 연봉조정
   - 육성선수 `p.ys`: 1군 등록은 5월부터 (등록하면 정식 선수로 바뀜). 겨울에 능력 51 넘으면 정식 계약
+- 외국인 교체 (`mgrSwapForeign`)는 실제 선수부터: `REAL_FRN_POOL` (KBO를 거쳐 간 외국인), 아시아쿼터는 `REAL_ASIA_POOL` + NPB 30대 (core/real.js `realForeign`)
+- 선수단 탭 '세부 기록' (`mgrDetailCols`): 타자 2루타·볼넷·삼진·출루율·장타율 등, 투수 피홈런·K/9·BB/9 등. 2군은 퓨처스 기록
 - 홈구장 (`MGR_PARKS`, manager-data.js): 구장마다 홈런·득점 배율. `mgrParkLine` 이 기록만 바꾸고 WAR는 그대로
 - 화면: 버튼에 `data-act="이름"` 을 달면 `MGR_ACTS[이름]` 이 실행되고, 끝나면 저장하고 다시 그림
 - 잠재력은 전력분석팀·스카우트 평가(★1~5, `mgrPotSeen`)로만 보임. 선수마다 정해진 오차가 있음 (우리 선수는 덜 틀림)

@@ -4048,3 +4048,6 @@ p.warn {
   min-width: 150px;
   white-space: normal;
 }
+#mgr-main .mgr-table small.farm {
+  opacity: 0.6;
+}

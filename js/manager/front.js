@@ -146,7 +146,13 @@ function mgrBreakTalk(mgr) {
 
 // 제일 부진한 외국인 선수를 새 선수로 바꿈. 바꾼 내용을 글로 돌려줌
 function mgrSwapForeign(mgr, team, old) {
-  const fresh = mgrNewPlayer(mgr, { pos: old.pos, ovr: (old.frn === 2 ? 61 : 68) + gauss() * 4.5, age: randomInt(25, 32), lv: 1, frn: old.frn });
+  // 실제 선수 후보부터 (core/real.js). KBO를 거쳐 간 외국인, 아시아쿼터는 NPB 30대도
+  const taken = new Set(mgrTeams(mgr).flatMap((t) => t.players.map((p) => p.name)));
+  const r = realForeign(old.frn, mgr.year, old.bat, old.pos, taken);
+  const age = r ? mgr.year - r.born : randomInt(25, 32);
+  const ovr = r ? r.ovr - Math.max(0, age - 32) * 1.5 + gauss() * 2 : (old.frn === 2 ? 61 : 68) + gauss() * 4.5;
+  const fresh = mgrNewPlayer(mgr, { pos: r ? REAL_POS[r.pos] || r.pos : old.pos, ovr, age, lv: 1, frn: old.frn, name: r ? r.name : "" });
+  if (r) fresh.real = 1;
   // 새로 온 외국인: 첫 계약 100만 달러 상한. 시즌 중에 오면 남은 달만큼만 (salary.js)
   fresh.frnNew = 1;
   fresh.sal = mgrSalary(fresh);

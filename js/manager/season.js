@@ -204,28 +204,26 @@ function mgrStartPost(mgr) {
 
 const mgrStrength = (team) => 0.5 + ((team.w + team.l ? team.w / (team.w + team.l) : 0.5) - 0.5) * 0.8;
 
-// 시리즈 하나 치르기. 내 구단이 나가는데 운영 방침을 아직 안 정했으면 먼저 물어봄
+// 시리즈 하나 치르기. 내 구단 시리즈는 한 경기씩 (경기마다 선발을 물어봄: mgrPostGameAsk)
 function mgrPostRound(mgr) {
   const S = mgr.season;
   const P = S.post;
-  const opp0 = (h, l) => (mgr.team === h ? l : h);
   for (let guard = 0; guard < 4 && P.stage <= 3; guard++) {
     const high = P.seeds[3 - P.stage];
     const low = P.cur;
     mgrPunditSeries(mgr, P.stage, high, low); // pundit.js: 해설위원 시리즈 예측
     const mine = mgr.team === high || mgr.team === low;
-    if (mine && !P.plan) {
-      const opp = mgr.team === high ? low : high;
-      if (P.log.length) mgrPostReport(mgr); // 앞 시리즈 결과부터 보여 줌
-      mgrSeriesAsk(mgr, opp);
+    if (mine) {
+      if (P.log.length && !P.g) mgrPostReport(mgr); // 앞 시리즈 결과부터 보여 줌
+      if (!P.g) {
+        P.g = { high, low, wins: [0, 0], games: [] };
+        P.gn = (P.gn || 0) + 2; // 시리즈 사이 이동일·휴식일
+        mgrSeriesAsk(mgr, mgr.team === high ? low : high);
+      }
+      mgrPostGameAsk(mgr);
       return;
     }
-    let pHigh = clamp(mgrLog5(mgrStrength(mgrTeamOf(mgr, high)), mgrStrength(mgrTeamOf(mgr, low))) + 0.015, 0.2, 0.8);
-    if (mine) {
-      const sign = mgr.team === high ? 1 : -1;
-      pHigh += sign * ((MGR_SERIES_PLAN[P.plan] || 0) - P.tired + mgrSeriesSpEdge(mgr) + (P.md && P.md.bold ? 0.01 : 0));
-      P.tired = P.plan === "ace" ? 0.03 : P.plan === "pen" ? 0.02 : P.plan === "bats" ? 0.005 : 0;
-    }
+    const pHigh = mgrPostP(mgr, high, low);
     const need = MGR_POST_NEED[P.stage];
     const wins = [0, 0];
     const games = [];
@@ -235,35 +233,172 @@ function mgrPostRound(mgr) {
       const [ws, ls] = mgrScore();
       games.push(`${mgrShort(hw ? high : low)} ${ws}:${ls}`);
     }
-    const winner = wins[0] >= need[0] ? high : low;
-    const loser = winner === high ? low : high;
-    P.log.push({ stage: P.stage, high, low, wins, games, winner });
-    mgrPaperSeries(mgr, P.log[P.log.length - 1]); // paper.js
-    if (mine) P.mine = winner === mgr.team ? (P.stage === 3 ? "한국시리즈 우승" : null) : P.stage === 3 ? "한국시리즈 준우승" : `${MGR_ROUNDS[P.stage]} 탈락`;
-    if (mine) mgrSeriesAfter(mgr, winner === mgr.team, games.length, opp0(high, low));
-    P.cur = winner;
-    P.plan = null;
-    P.sp = 0;
-    P.md = null;
-    P.stage++;
-    if (P.stage > 3) {
-      S.champ = winner;
-      S.runner = loser;
-    }
-    // 내 구단이 떨어졌거나 안 나갔으면 남은 시리즈는 한 번에 넘김
-    if (mine && winner === mgr.team && P.stage <= 3) break;
+    mgrSeriesEnd(mgr, high, low, wins, games);
   }
   mgrPostReport(mgr);
   if (P.stage > 3) mgrSeasonReview(mgr); // front.js
 }
 
-// 시리즈 운영 방침별 승률 보정
-const MGR_SERIES_PLAN = { normal: 0, ace: 0.035, pen: 0.035, bats: 0.02 };
+// 위 시드가 한 경기 이길 확률 (정규시즌 승률 기준 + 위 시드 이점)
+const mgrPostP = (mgr, high, low) => clamp(mgrLog5(mgrStrength(mgrTeamOf(mgr, high)), mgrStrength(mgrTeamOf(mgr, low))) + 0.015, 0.2, 0.8);
 
-// 내 시리즈 앞: 미디어데이(몇 차전에서 끝낼지 손가락) → 1차전 선발 → 운영 방침 순으로 물음
+// 시리즈 끝: 기록, 신문, 다음 단계로
+function mgrSeriesEnd(mgr, high, low, wins, games) {
+  const S = mgr.season;
+  const P = S.post;
+  const need = MGR_POST_NEED[P.stage];
+  const winner = wins[0] >= need[0] ? high : low;
+  const loser = winner === high ? low : high;
+  const mine = mgr.team === high || mgr.team === low;
+  P.log.push({ stage: P.stage, high, low, wins, games, winner });
+  mgrPaperSeries(mgr, P.log[P.log.length - 1]); // paper.js
+  if (mine) {
+    P.mine = winner === mgr.team ? (P.stage === 3 ? "한국시리즈 우승" : null) : P.stage === 3 ? "한국시리즈 준우승" : `${MGR_ROUNDS[P.stage]} 탈락`;
+    mgrSeriesAfter(mgr, winner === mgr.team, games.length, winner === mgr.team ? loser : winner);
+  }
+  P.cur = winner;
+  P.g = null;
+  P.md = null;
+  P.stage++;
+  if (P.stage > 3) {
+    S.champ = winner;
+    S.runner = loser;
+  }
+}
+
+// 우리 선발 후보: 로테이션 + 1군 선발 자원. rest = 마지막 등판 뒤 지난 경기 수 (3이면 짧은 휴식)
+function mgrPostStarters(mgr) {
+  const my = mgrMy(mgr);
+  const P = mgr.season.post;
+  const last = P.last || {};
+  const ids = [...my.rot, ...my.players.filter((p) => !p.bat && p.pos === "선발" && mgrCanPlay(p)).map((p) => p.id)];
+  const seen = new Set();
+  const out = [];
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const p = mgrFind(my, id);
+    if (!p || !mgrCanPlay(p) || p.bat) continue;
+    const rest = last[id] === undefined ? 9 : (P.gn || 0) - last[id];
+    if (rest < 3) continue;
+    out.push({ p, rest });
+  }
+  const val = (x) => mgrOvr(x.p, "선발") - (x.rest === 3 ? 6 : 0);
+  return out.sort((a, b) => val(b) - val(a)).slice(0, 5);
+}
+
+// 상대 선발: 쉰 투수 중 제일 좋은 투수 (4경기 이상 쉬어야 나옴)
+function mgrPostOppSp(mgr, team) {
+  const P = mgr.season.post;
+  const last = P.last || {};
+  const rot = team.rot.map((id) => mgrFind(team, id)).filter((p) => p && mgrCanPlay(p));
+  const ok = rot.filter((p) => last[p.id] === undefined || (P.gn || 0) - last[p.id] >= 4);
+  return (ok.length ? ok : rot).sort((a, b) => mgrOvr(b, "선발") - mgrOvr(a, "선발"))[0] || null;
+}
+
+// 선발 한 명이 그 경기 승률에 주는 보정 (팀 상위 3선발 평균과 비교, 짧은 휴식이면 깎임)
+function mgrSpEdge(team, p, rest) {
+  if (!p) return -0.03;
+  const top = team.rot
+    .map((id) => mgrFind(team, id))
+    .filter(Boolean)
+    .map((x) => mgrOvr(x, "선발"))
+    .sort((a, b) => b - a)
+    .slice(0, 3);
+  const avg = top.reduce((s, v) => s + v, 0) / Math.max(1, top.length);
+  const role = p.pos === "선발" ? 0 : -0.03; // 불펜 투수 선발은 오프너라 길게 못 감
+  return clamp((mgrOvr(p, "선발") - avg) * 0.006 + (p.form || 0) * 0.003 + role - (rest === 3 ? 0.04 : 0) - (p.fat || 0) / 1500, -0.08, 0.06);
+}
+
+// 다음 경기 선발 묻기
+function mgrPostGameAsk(mgr) {
+  const P = mgr.season.post;
+  const g = P.g;
+  const my = mgrMy(mgr);
+  const opp = mgrTeamOf(mgr, mgr.team === g.high ? g.low : g.high);
+  const meHigh = mgr.team === g.high;
+  const n = g.games.length + 1;
+  const myW = g.wins[meHigh ? 0 : 1];
+  const opW = g.wins[meHigh ? 1 : 0];
+  const osp = mgrPostOppSp(mgr, opp);
+  const name = MGR_ROUNDS[P.stage];
+  const status = n === 1 ? "" : ` 지금 ${myW}승 ${opW}패${myW > opW ? "로 앞서 있어요" : myW < opW ? "로 밀리고 있어요" : "로 팽팽해요"}.`;
+  const opts = mgrPostStarters(mgr).map((x) => ({
+    id: String(x.p.id),
+    label: `${x.p.name} (선발 ${mgrOvr(x.p, "선발")})`,
+    detail: [
+      x.p.line && x.p.line.outs ? `올해 평균자책 ${x.p.line.ERA.toFixed(2)}` : "올해 1군 기록 적음",
+      x.rest === 3 ? "⚠️ 3일 쉬고 등판 (구위 떨어짐)" : x.rest < 9 ? "휴식 충분" : "",
+      x.p.form >= 3 ? "요즘 공이 좋음" : x.p.form <= -3 ? "요즘 공이 안 좋음" : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  }));
+  if (!opts.length) {
+    // 쉰 선발이 하나도 없으면 불펜 데이
+    const pen = my.players.filter((p) => !p.bat && mgrCanPlay(p));
+    opts.push({ id: pen.length ? String(mgrBest(pen, (p) => mgrOvr(p)).id) : "0", label: "불펜 데이", detail: "선발이 다 지쳐서 불펜으로 이어 던져요" });
+  }
+  mgrAsk(
+    mgr,
+    "postGame",
+    `${name} ${n}차전 선발`,
+    `${mgrShort(opp.name)}전 ${n}차전.${status} 상대 선발은 ${osp ? `${osp.name} (선발 ${mgrSeen(mgr, osp, false)})` : "미정"}. 우리는 누구를 낼까요?`,
+    opts,
+    { osp: osp ? osp.id : 0 },
+  );
+}
+
+// 한 경기 치르기 (postGame 결정). 시리즈가 안 끝났으면 다음 경기 선발을 또 물어봄
+function mgrPostGamePlay(mgr, spId, ospId) {
+  const P = mgr.season.post;
+  const g = P.g;
+  const my = mgrMy(mgr);
+  if (!g || !my) return null;
+  const opp = mgrTeamOf(mgr, mgr.team === g.high ? g.low : g.high);
+  const meHigh = mgr.team === g.high;
+  if (!P.last) P.last = {};
+  const sp = mgrFind(my, spId);
+  const osp = mgrFind(opp, ospId);
+  const rest = sp && P.last[sp.id] !== undefined ? P.gn - P.last[sp.id] : 9;
+  const bullpen = sp && my.rot.includes(sp.id) ? 0 : sp && sp.pos !== "선발" ? 1 : 0;
+  let pMe = meHigh ? mgrPostP(mgr, g.high, g.low) : 1 - mgrPostP(mgr, g.high, g.low);
+  pMe += mgrSpEdge(my, sp, rest) - mgrSpEdge(opp, osp, 9) + (P.md && P.md.bold ? 0.01 : 0);
+  pMe = clamp(pMe, 0.15, 0.85);
+  const win = Math.random() < pMe;
+  if (sp) P.last[sp.id] = P.gn;
+  if (osp) P.last[osp.id] = P.gn;
+  P.gn++;
+  g.wins[win === meHigh ? 0 : 1]++;
+  const [ws, ls] = mgrScore();
+  const n = g.games.length + 1;
+  g.games.push(`${mgrShort(win ? my.name : opp.name)} ${ws}:${ls}`);
+  // 선발 성적 한 줄 (이기면 대체로 잘 던짐)
+  const ip = clamp(Math.round((win ? 6 : 4.5) + gauss() * 1.2 - (rest === 3 ? 1 : 0) - bullpen * 3), 1, 8);
+  const er = clamp(Math.round((win ? ls : ws) * (ip / 9) + gauss() * 0.6), 0, 9);
+  const line = sp ? `${sp.name} ${ip}이닝 ${er}실점` : "불펜 데이";
+  const need = MGR_POST_NEED[P.stage];
+  const name = MGR_ROUNDS[P.stage];
+  const done = g.wins[0] >= need[0] || g.wins[1] >= need[1];
+  const myW = g.wins[meHigh ? 0 : 1];
+  const opW = g.wins[meHigh ? 1 : 0];
+  const text = `${win ? ws : ls}:${win ? ls : ws}. 선발 ${line}${osp ? ` · 상대 ${osp.name}` : ""}. 시리즈 ${myW}승 ${opW}패.`;
+  if (mgr.report) mgr.report.lines.push(`${win ? "🔥" : "💧"} ${name} ${n}차전 ${win ? "승" : "패"}: ${text}`);
+  if (done) {
+    mgrSeriesEnd(mgr, g.high, g.low, g.wins, g.games);
+    mgrPostReport(mgr);
+    if (mgr.season.post.stage > 3) mgrSeasonReview(mgr);
+  } else mgrPostGameAsk(mgr);
+  return {
+    title: `${name} ${n}차전 ${win ? "승리!" : "패배"}`,
+    text: done ? `${text} ${myW > opW ? (name === "한국시리즈" ? "🏆 한국시리즈 우승!" : `${name} 통과!`) : "시리즈가 끝났어요."}` : text,
+    tone: win ? "good" : "bad",
+  };
+}
+
+// 내 시리즈 앞: 미디어데이 (몇 차전에서 끝낼지 손가락). 선발은 경기마다 mgrPostGameAsk 로 물음
 function mgrSeriesAsk(mgr, opp) {
   const P = mgr.season.post;
-  const my = mgrMy(mgr);
   const name = MGR_ROUNDS[P.stage];
   const need = MGR_POST_NEED[P.stage];
   const meNeed = mgr.team === P.seeds[3 - P.stage] ? need[0] : need[1];
@@ -294,50 +429,6 @@ function mgrSeriesAsk(mgr, opp) {
     ],
     { min: meNeed },
   );
-  const rot = (my ? my.rot : []).map((id) => mgrFind(my, id)).filter((p) => p && mgrCanPlay(p));
-  const sps = [...rot].sort((a, b) => mgrOvr(b, "선발") - mgrOvr(a, "선발")).slice(0, 3);
-  if (sps.length >= 2)
-    mgrAsk(
-      mgr,
-      "seriesSp",
-      `${name} 1차전 선발`,
-      `1차전 선발은 시리즈 흐름을 정해요. 누구를 낼까요?`,
-      sps.map((p, i) => ({
-        id: String(p.id),
-        label: `${p.name} (선발 ${mgrOvr(p, "선발")})`,
-        detail: `${p.line && p.line.outs ? `올해 평균자책 ${p.line.ERA.toFixed(2)}` : "올해 1군 기록 적음"}${p.form >= 3 ? ", 요즘 공이 좋음" : p.form <= -3 ? ", 요즘 공이 안 좋음" : ""}${i === 0 ? ", 에이스" : ""}`,
-      })),
-      {},
-    );
-  mgrAsk(
-    mgr,
-    "series",
-    `${name}: ${mgrShort(opp)}전 운영 방침`,
-    `${name} 상대는 ${opp}. 이번 시리즈를 어떻게 치를까요?`,
-    [
-      { id: "normal", label: "순리대로 간다", detail: "로테이션 순서를 지켜요. 다음 시리즈에 부담이 없어요" },
-      { id: "ace", label: "에이스를 당겨쓴다", detail: "이번 시리즈 승률이 오르지만 다음 시리즈에 지쳐요" },
-      { id: "pen", label: "불펜 총력전", detail: "이번 시리즈 승률이 오르고 불펜 피로가 쌓여요" },
-      { id: "bats", label: "작전 야구 (번트·도루·대타 적극)", detail: "승률이 조금 오르고 피로는 거의 없어요" },
-    ],
-    {},
-  );
-}
-
-// 1차전 선발 보정: 고른 투수가 로테이션 상위 셋 평균보다 좋으면 +, 나쁘면 -
-function mgrSeriesSpEdge(mgr) {
-  const P = mgr.season.post;
-  const my = mgrMy(mgr);
-  const sp = P.sp && my && mgrFind(my, P.sp);
-  if (!sp) return 0;
-  const top = my.rot
-    .map((id) => mgrFind(my, id))
-    .filter(Boolean)
-    .map((p) => mgrOvr(p, "선발"))
-    .sort((a, b) => b - a)
-    .slice(0, 3);
-  const avg = top.reduce((s, v) => s + v, 0) / Math.max(1, top.length);
-  return clamp((mgrOvr(sp, "선발") - avg) * 0.004 + (sp.form || 0) * 0.002, -0.03, 0.03);
 }
 
 // 시리즈 뒤: 미디어데이 손가락 결과 (맞히면 팬심, 큰소리치고 지면 망신)

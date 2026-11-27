@@ -188,9 +188,11 @@ function mgrRealFill(mgr, team) {
     let pool = team.players.filter((p) => same(p) && p.pos === pos);
     if (!pool.length) pool = team.players.filter((p) => same(p) && p.bat === r.bat);
     if (!pool.length) continue;
-    const old = mgrBest(pool, (p) => (p.lv === 1 ? 100 : 0) - Math.abs(mgrOvr(p) - r.ovr));
-    const p = mgrNewPlayer(mgr, { pos, ovr: r.ovr, age: mgr.year - r.born, lv: old.lv, frn: r.frn, name: r.name });
+    // 육성선수는 2군 자리로, 나머지는 1군 자리부터
+    const old = mgrBest(pool, (p) => (p.lv === (r.ys ? 2 : 1) ? 100 : 0) - Math.abs(mgrOvr(p) - r.ovr));
+    const p = mgrNewPlayer(mgr, { pos, ovr: r.ovr, age: mgr.year - r.born, lv: r.ys ? 2 : old.lv, frn: r.frn, name: r.name });
     p.real = 1;
+    if (r.ys) p.ys = 1;
     team.players[team.players.indexOf(old)] = p;
   }
 }
