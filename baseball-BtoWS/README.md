@@ -1,0 +1,315 @@
+# 야구선수 키우기
+
+야구선수 한 명을 고교부터 은퇴까지 키우는 웹 게임. 빌드 없이 `index.html`만 열면 돌아감.
+저장은 브라우저 localStorage.
+
+v1.01 부터 감독 모드가 있음. 구단을 맡아 라인업을 짜고 한 시즌씩 이끄는 모드. 선수 모드와 저장이 따로임 (아래 '감독 모드' 참고).
+
+v1.03 에서 화면을 새로 꾸밈 (밤 경기장 느낌 남색 + 금색). 색은 전부 `css/style.css` 맨 위 '0. 테마 색'의 변수(`--gold`, `--panel` 같은 것)로 모아 둠. 색을 바꾸고 싶으면 거기 값만 고치면 화면 전체가 같이 바뀜. 글꼴은 Pretendard (index.html에서 불러옴, 인터넷이 안 되면 기본 글꼴로 나옴). 커뮤니티 게시판, 뉴스 기사처럼 게임 속 사이트 화면은 일부러 밝은 색 그대로 둠.
+
+## 폴더 구조
+
+파일 하나 = 주제 하나. 뭘 고치고 싶은지 정해지면 아래 표에서 파일을 찾으면 됨.
+
+```
+index.html          화면 뼈대 + 스크립트 읽는 순서
+css/style.css       화면 꾸밈 전부 (맨 위에 구역 목차, 0번이 테마 색)
+js/
+  core/util.js      랜덤·숫자·저장 같은 공통 함수. 제일 먼저 읽힘
+
+  data/             고정 데이터. 숫자·이름만 있고 계산하는 코드는 없음
+    basics.js       능력치 이름, 포지션, 플레이 스타일, 시작 연도·물가
+    schools.js      고등학교·대학교 야구부, 권역, 아마추어 대회
+    leagues.js      리그 수준·경기 수, 팀, 지구 편성, 우승 이름, 팬덤 크기
+    managers.js     감독 이름·스타일, 역대 감독, 새 감독 후보
+    manager-data.js 감독 모드 고정 데이터 (규정 숫자, 구단 정보, 선수 이름, 기사·댓글 문구)
+    real-players.js 실제 선수 (2026 기준 KBO·NPB·MLB)·해설위원·캐스터. 구단별 "이름/자리/태어난 해/능력" 한 줄. 틀리면 여기만 고치면 됨
+    economy.js      최저연봉·계약금, 쇼핑 목록
+    events.js       국가대표 대회, 인터뷰·사생활 이벤트, 별명 규칙
+    text.js         기사 제목, 팬 댓글 기본 묶음
+
+  core/             시즌을 돌리는 규칙 (화면 없음)
+    real.js         실제 선수 읽기 (realList, realName). 나이 차면 은퇴(realActive)하고 그 자리는 가상 이름이 채움
+    sim.js          타석·투구를 굴려서 시즌 기록을 만드는 시뮬레이션
+    player.js       선수 만들기, OVR 계산, 예전 저장 데이터 채우기
+    growth.js       성장유형 (비공개)
+    traits.js       숨은 특성: 늦깎이·해외 체질·계절 체질 (비공개)
+    money.js        연봉, 계약, FA 제안 금액, 돈 들어오기
+    rules.js        실제 규정: KBO FA 등록일수, 포스팅, MLB 서비스타임
+    draft.js        신인 드래프트, 대학 진학
+    choices.js      선택지(메일) 대기열. 메일 상한도 여기
+    career.js       시즌 하나 진행하는 본체 + 커리어 이동 + 은퇴
+    standings.js    팀 순위, 포스트시즌 진출, 우승 판정, 월별 순위
+    postseason.js   포스트시즌 기록
+    splits.js       월별 성적
+    awards.js       시상식 (MVP·골든글러브 등), 올스타
+    achievements.js 업적 도감
+    hof.js          명예의 전당 투표
+
+  media/            기사·댓글·중계 (성적을 글로 바꾸는 쪽)
+    feed.js         기사 제목, 커뮤니티 댓글 만들기
+    news.js         뉴스 탭, 기사 본문, 성적별 댓글 묶음
+    broadcast.js    트래킹 데이터, 신기록, 텍스트 중계
+    press.js        기자회견
+    saber.js        세이버 지표, 스카우트 리포트
+    almanac.js      기록 연감 탭
+    mail.js         메일함 + 메일 탭
+
+  systems/          콘텐츠 (한 파일 = 한 기능)
+    national.js     국가대표 (대회, 기록, 대표팀 은퇴)
+    military.js     병역 (상무·사회복무·메달 특례)
+    rival.js        동갑내기 라이벌
+    nickname.js     별명
+    life.js         팬 여론(fame), 인터뷰·사생활 이벤트
+    franchise.js    프랜차이즈 스타, 영구결번
+    position.js     포지션 변경
+    cups.js         고교 주말리그·전국대회, 대학 대회
+    clutch.js       결정적 순간
+    boxscore.js     수싸움 + 결정적 순간 박스스코어
+    shop.js         쇼핑, 전담 스태프 계약
+    minors.js       고졸 MLB 직행, 마이너리그
+    manager.js      감독 면담, 감독 교체
+    historic.js     역사적 시즌
+    trade.js        강제 트레이드
+    fa.js           FA 협상 테이블 (팀 사정, 더 기다리기, 직접 협상)
+    late-career.js  커리어 말년 (은퇴 조건, 입단 테스트)
+    nemesis.js      숙적
+    agent.js        FA 에이전트
+    dilemma.js      딜레마 선택지
+    body.js         몸의 이야기, 코치 새 구종
+    locker.js       팀 동료와 라커룸
+    living.js       살아 있는 세계 (옛 선수가 감독으로)
+    era.js          시대 변화, 신생구단
+    ceremony.js     마일스톤 세레머니, 기념구 앨범
+    cards.js        서포트 카드 덱
+    fanfare.js      등번호, 응원가
+    fandom.js       팀별 팬심
+    meme.js         밈
+    sns.js          SNS·인터뷰 논란 대응
+    contract.js     계약 조항·역할 약속·에이전트 성향·연봉조정 청문회
+    clubhouse.js    라커룸 그룹 + 감독이 보는 점수
+    analysis.js     분석실 (코스별 히트맵·구종 약점)
+    gala.js         연말 시상식 수상 소감
+    injury.js       부상 (부위·IL·재활 단계·재발·가을야구 진통제)
+    roster.js       1군·2군 오르내리기
+    slump.js        슬럼프 면담
+    streak.js       연속 기록 + 루틴·징크스
+    matchup.js      상대 전적 + 천적·킬러
+    extension.js    비FA 다년계약·연장 계약
+    compensation.js FA 보상선수
+    amateur.js      고교·대학 이벤트 (혹사·최저학력제·전학·하이라이트 영상·동기 라이벌)
+    phases.js       프로 시즌 4구간 (캠프·전반기·후반기·가을야구)
+
+  flow.js           콘텐츠들을 시즌 흐름에 꽂는 곳
+
+  manager/          감독 모드 규칙 (화면 없음). 선수 모드 코드는 sim.js 같은 공통 함수만 빌려 씀
+    roster.js       선수·구단 만들기, 1군 등록과 말소, 코치 추천 라인업
+    team-sim.js     팀 시뮬레이션: 선수별 한 달 기록 → 팀 승률 → 일정대로 경기 결과
+    state.js        감독 저장 데이터 (만들기, 저장·불러오기, 메일, 결정 대기열)
+    season.js       한 시즌 진행 (캠프 → 4~6월 → 올스타 휴식기 → 7~9월 → 가을야구)
+    people.js       선수 기분과 면담, 결정적 순간, 월간 보고서, 기자회견, 시즌 중 경질 (경고 → 최후통첩 → 경질)
+    stages.js       단장 신뢰·팬심 단계 (5단계씩)와 단계마다 생기는 이벤트 (단장의 선물, 트럭 시위 등)
+    paper.js        스포츠신문 1면 (뉴스 탭), 개막 미디어데이, 전반기 결산·경질설 기자회견
+    pundit.js       해설위원 4명 패널 (처음엔 실제 해설위원, 나중엔 은퇴 선수·가상 인물): 개막 전 순위 예측, 가을야구 시리즈 몇 대 몇 예측, 시즌 끝 채점, 몇 년마다 교체 (은퇴한 이름난 선수가 새 해설위원 후보)
+    front.js        구단 제안과 계약, 경질, 단장 면담, 트레이드, 시즌 결산, 감독 은퇴
+    offseason.js    비시즌: 성장과 노쇠, 은퇴, FA, 외국인, 신인 드래프트, 선수단 정리
+    trade.js        감독이 거는 트레이드 (상대 단장 판단, 역제안, 마감), 다른 구단끼리 트레이드, 트레이드 기록
+    develop.js      유망주 육성: 퓨처스리그, 매달 성장, 집중 육성, 상무·현역 입대, 아시안게임 병역 혜택
+    legacy.js       인생 2막: 은퇴한 선수 기록 읽기, 코치 시절, 라이벌 감독
+    coach.js        코치진 6자리 (수석·타격·투수·배터리·트레이닝, 2군 감독): 컨디션·성장·부상 보정, 시즌 중 개편, 겨울 코치 시장, 다른 구단이 빼 감
+    abroad.js       포스팅 MLB 진출 (이적료, 보류권 복귀), 국가대표 차출 (WBC·올림픽·프리미어12)
+    salary.js       연봉 규정: 샐러리캡 초과 제재, 외국인 몸값 상한, 비시즌 연봉 협상·연봉조정, 육성선수
+
+  ui/               화면
+    effects.js      토스트, 숫자 카운트업, 빠른 진행
+    talk.js         감독 면담 1대1 대화 팝업
+    charts.js       선 그래프
+    layout.js       PC 화면 오른쪽 피드
+    backup.js       저장 파일 내보내기·불러오기 (시작 화면)
+    state.js        화면 요소, 지금 키우는 선수, 저장·불러오기
+    create.js       선수 만들기 화면
+    player-view.js  선수 화면 (탭, 능력치, 집중 훈련, 포지션 변경)
+    choice.js       선택지(메일) 화면, 고른 뒤 반응 댓글
+    season-result.js 시즌 결과 탭
+    board.js        반응 탭 (댓글창)
+    record.js       통산 기록 탭
+    phase-ui.js     4구간 시즌 진행 버튼, 스프링캠프 창
+    money-tab.js    재산 탭
+    hall.js         업적 도감, 명예의 전당, 은퇴 화면, 역대 랭킹
+    standings-tab.js 순위표, 역대 순위 탭
+    moments.js      큰 화면 알림 (시상식·드래프트·문자중계)
+    meeting.js      감독 면담 화면
+    manager-start.js 감독 모드 들어가는 곳 (바로 감독으로 / 인생 2막 코치 시절)
+    manager-view.js 감독 화면 뼈대 (머리글, 탭 바꾸기, 진행 탭, 버튼 누름 처리)
+    manager-tabs.js 감독 화면 탭 내용 (선수단, 순위, 기록, 프런트, 메일, 커리어)
+    manager-lineup.js 감독 화면 라인업 탭 (타자 선발·벤치, 투수 선발·불펜, 운영 성향, 끌어서 자리 바꾸기)
+    manager-develop.js 감독 화면 육성 탭 (집중 육성, 유망주 표, 퓨처스 기록, 군 복무)
+    manager-trade.js 감독 화면 트레이드 탭 (상대 구단 고르기, 카드 담기, 현금·연봉 보조, 제안·역제안)
+    manager-alerts.js 감독 화면 알림 탭 (지금 챙길 일, 보호선수 명단 직접 짜기)
+    manager-news.js 감독 화면 뉴스 탭 (스포츠신문 1면, 지난 신문)
+    manager-club.js 프런트 탭 아래쪽 (홈구장, KBO 규정 현황, 코치진·코치 시장, 해외파)
+    main.js         버튼 연결 + 시작. 맨 마지막에 읽힘
+```
+
+## 스크립트 순서가 중요한 이유
+
+- 모듈(import/export) 안 쓰고 `<script>` 여러 개로 읽음 → 함수·상수가 전부 전역
+- 함수 안에서 다른 파일 함수 부르는 건 순서 상관없음 (실행될 땐 다 읽혀 있음)
+- 근데 파일 맨 바깥에서 바로 실행되는 줄은 순서 타야 함
+  - 예: `Object.assign(FAN, {...})` 는 `FAN` 만드는 data/text.js 뒤에 와야 함
+  - 예: `ACHIEVEMENTS.push(...)` 는 core/achievements.js 뒤
+  - 예: boxscore.js 는 clutch.js 의 `CLUTCH_OPTIONS` 에 덧붙여서 clutch.js 뒤
+  - data 폴더 안에서도 schools.js 가 leagues.js 보다 먼저 (대학 팀 목록을 학교 목록에서 뽑음)
+- 새 파일 넣을 땐 index.html 에서 쓰는 것들 뒤에 넣으면 됨
+- `const`/`let` 은 그 줄 읽기 전엔 못 씀
+  - ui/state.js 가 ui 쪽 맨 앞 (화면 요소, currentPlayer)
+  - 저장된 선수 불러와서 화면 그리는 줄은 ui/main.js 맨 끝. 위에 두면 새로고침할 때 화면이 멈춤 (v0.20 버그)
+
+## 시즌 한 번 도는 흐름
+
+```
+[시즌 진행] 버튼 (ui/main.js)
+ → runSeason (core/career.js)
+     국가대표 → 이벤트 → 컨디션 → sim.js 로 한 시즌 시뮬
+     → 순위(standings) · 수상(awards) → 성장 → 연봉 → 기사·댓글 (media)
+     → afterSeason (flow.js)
+          몸·딜레마·라커룸·기록 사냥·시대 변화
+          카드·등번호·응원가·세레머니
+          팬심·밈·논란·고교/대학 이벤트
+ → 선택지는 pushChoice (core/choices.js) 로 쌓였다가 메일로 옴
+ → 고르면 resolveChoice (career.js) → 따로 빼둔 건 resolveSideChoice (flow.js)
+ → 큰 화면 알림(report.bigMoments), 토스트(report.toasts)
+```
+
+## 프로 시즌 4구간
+
+```
+[🌴 스프링캠프 시작] → 캠프 창: 프로그램 1개 + 시즌 목표 3개
+  startCamp (phases.js) = startSeason + 연습경기 → player.cur 에 진행 중 시즌 저장
+[⚾ 전반기 진행] playFirstHalf = playPart(0~0.5) + 전반기 순위 + 월간 MVP
+  → 트레이드 마감 / 역할 약속 / 라커룸 그룹 메일
+[⚾ 후반기 진행] playSecondHalf = playPart(0.5~1) + 최종 순위
+[🍂 가을야구] finishPhased = finishSeason (포스트시즌·시상·성장·afterSeason)
+```
+- 아마추어·사회복무는 runSeason 한 번에 끝남
+- 시즌 중 기사는 report.news 에 쌓였다가 시즌 끝 총평 뒤에 붙음
+
+## 구간마다 끼는 것 (flow.js)
+
+```
+beforeHalf  구간 시작: 부상(injury) + 2군 날짜(roster) + 콜업 + 슬럼프 휴식
+            → ctx.partFactor = 이번 구간에 원래 리그에서 뛴 비율 (playPart 가 경기 수에 곱함)
+afterHalf   구간 경기 직후: 연속 기록(streak), 슬럼프 탈출 기사
+halfBreak   구간 사이 메일: (전반기 끝) 올스타 발표 → 재활 단계 → 2군 강등 / 콜업 → 슬럼프 → 연장 계약, 천적 예고, 징크스
+            후반기 끝엔 부상 남아 있으면 가을야구 진통제 투혼 메일
+```
+- 올스타는 전반기 성적으로 뽑아 report.allStarPick 에 저장, 시즌 끝 allStar() 는 그걸로 상만 줌
+- 슬럼프 메일은 실제로 못할 때만 (리그 평균 OPS·평균자책, 작년 성적이랑 비교)
+- 2군·콜업 기록은 report.minorLine 에만 (통산 1군 기록이랑 안 섞임), history 엔 minor 로 남음
+- 1군 등록일수: 186일 - 부상 - 말소 + 부상자 명단 30일 인정 → report.regDays (rules.js 가 FA 시즌 셀 때 씀)
+
+## 밸런스·메일 규칙
+
+- 타이틀 기준(career.js AWARD_LINE)은 실제 최근 리그 1위 수준. 1위 기준은 해마다 흔들림 (estimateRank)
+- 큰 상(MVP·투수상·골든글러브 등)은 awards.js race(..., spread) 로 그해 경쟁자 수준이 바뀜
+- 능력치가 리그 수준보다 24 넘게 높으면 효과가 다시 완만해짐 (sim.js diff)
+- 리그마다 기록 환경이 다름: sim.js `LEAGUE_ENV` (안타·홈런·삼진·볼넷 배율, ra 실점 배율)
+  - 그 리그 수준인 선수가 실제 최근 리그 평균쯤 나오게 맞춤 (v1.01 기준: KBO 타율 .266 · OPS .733 · 평균자책 4.47, NPB .245 · .665 · 3.18, MLB .248 · .721 · 4.05)
+  - 숫자를 고친 뒤에는 리그별 평균을 다시 재 볼 것 (시즌 기록 수백 개를 돌려서 평균)
+- 곁가지 메일(life·locker·sns 등 MAIL_PRIORITY)은 한 번에 2통까지, 넘치면 덜 중요한 것부터 빠짐 (choices.js pushChoice)
+- 고교·대학 이벤트 결과: 드래프트 점수 보정 player.draftAdj (-5~+5), 다음 해 출전 정지 player.amateurBan
+
+## 감독 모드 (js/manager, js/ui/manager-*.js)
+
+- 입구 두 개, 엔진 하나
+  - 바로 감독으로: 시작 화면 '감독으로 시작' → 이름과 전직 고르기
+  - 인생 2막: 은퇴 화면 '지도자의 길' 또는 감독 만들기 화면의 은퇴 선수 목록 → 코치 3년(사건 3개) → 감독
+  - 어느 쪽이든 `mgrCreate(info)` 로 같은 모양의 감독이 만들어짐
+- 저장 칸: `baseball-manager` (진행 중인 감독), `baseball-manager-hall` (은퇴한 감독들), `baseball-mode` (마지막에 하던 모드)
+  - 선수 저장(`baseball-save`)은 안 건드림. 2막은 `baseball-ranking` 을 읽기만 함
+- 함수·상수 이름은 전부 `mgr` / `MGR_` 로 시작 (선수 모드 이름과 안 겹치게)
+- 진행 버튼 한 번 = `mgrAdvance(mgr)` 한 번. 시즌은 한 달(24경기)씩
+  - 캠프 → 4월 → 5월 → 6월 → 올스타 휴식기 → 7월 → 8월 → 9월 → 가을야구 → 결산 → 비시즌 → 캠프
+- 결정 대기열 `mgr.queue`: 비어 있어야 다음으로 넘어감
+  - 올릴 때 `mgrAsk(mgr, key, 제목, 글, 선택지, data)`, 고르면 `mgrResolve` 가 `MGR_HANDLERS[key]` 를 부름
+  - 새 결정거리를 넣으려면 `mgrAsk` 로 올리고 `MGR_HANDLERS` 에 같은 key 로 처리 함수를 추가
+- 팀 성적: 선수마다 sim.js 로 한 달 기록을 만들고(두 번 평균), 팀 WAR 합을 리그 평균과 비교해서 승률을 정함
+  - `MGR_SIM_LEVEL` (team-sim.js): 리그 타율·평균자책이 실제와 비슷하게 나오도록 맞춘 기준값
+  - `MGR_WAR_K`: 전력 차이가 승률에 반영되는 세기
+- 보직: 불펜 6종 `MGR_PEN_ROLES`, 벤치 5종 `MGR_BENCH_ROLES` (manager-data.js). 숫자만 고치면 등판 수·홀드·중요도가 바뀜
+  - 저장은 `team.roles` (선수 id → 보직). 마무리·셋업맨만 `team.closer` / `team.setup` 에 따로 있음
+  - 지금 보직은 `mgrRoleKey(team, p)` 로 읽고, 바꿀 땐 `mgrSetPenRole` / `mgrSetBenchRole` / `mgrSwapSpots` (roster.js)
+  - 다른 구단과 '코치 추천'은 `mgrAssignRoles(team, true)` 가 알아서 정함
+- 라인업 탭 자리 바꾸기: 줄마다 `data-spot` ("L:타순 칸", "B:선수 id", "R:선발 순서", "P:선수 id")
+  - 끌어다 놓기(pointer 이벤트, 손가락은 ⠿ 손잡이만)와 이름 두 번 누르기 둘 다 `mgrSwapSpots` 를 부름
+- 감독은 FA를 직접 못 사 옴. 단장에게 요청 → 신뢰도·단장 성향·예산으로 성사 여부가 갈림
+- 트레이드 (trade.js, 트레이드 탭): 한쪽에 3명까지. 우리 단장(`mgrTradeGM`) → 상대 단장(`mgrTradeJudge`) 순서로 봄
+  - 상대는 `mgrTradeWorth` 로 값을 매김 (잠재력 포함, 단장 성향·모자란 자리 보정). 여러 명은 `mgrPackage` (1 · 0.7 · 0.5 배)
+  - 받는 값이 주는 값의 1.05~1.15배면 수락, 0.55배 넘으면 내 선수 한 명을 더 달라는 역제안, 아니면 거절
+  - 같은 기간(한 달, 캠프, 비시즌)에 한 구단에 3번까지 제안 가능 (`S.tq`). 다시 낼수록 상대가 깐깐해짐. 마감은 7월 31일 (`MGR_TRADE.deadline`)
+  - 현금(`MGR_TRADE.cash`)과 연봉 보조(`MGR_TRADE.ret`, 25·50%)를 얹을 수 있음 (`mgrDealMoney`). 보조한 연봉은 `team.adj` 로 그해 연봉 합계에 붙음
+- 선수단: 68명 (1군 29 + 2군 39). 9월부터 가을야구까지 확대 엔트리 (`mgrExpanded`), 캠프 때 다시 29명
+- 비시즌 (offseason.js): 사인앤트레이드 (`mgrSignTradeIn/Out`), 홀수 해 2차 드래프트 (`mgrDraft2`, 35인 보호), FA 보상선수 20인 보호, 단장에게 FA 자금 요청 (`mgrRequestFunds`)
+  - 보호 명단은 알림 탭에서 직접 짬 (`mgr.prot.p20 / p35`). 빈 자리는 코치가 가치 순으로 채움 (`mgrProtSet`)
+- 외국인 교체 (front.js): 시즌 중 2번, 8월 15일 마감 (`MGR_FRN_SWAP`). 단장이 성적을 보고 들어줄지 정함
+- 가을야구: 내 시리즈마다 미디어데이(손가락으로 몇 차전에서 끝낼지) → 1차전 선발 → 운영 방침을 고름 (season.js `mgrSeriesAsk`)
+  - 기록은 `mgr.trades` (리그 전체 최근 30건)
+- 육성 (develop.js, 육성 탭): 만 25세 이하는 매달 `mgrGrowTeam` 으로 큼
+  - 크는 양 = 잠재력까지 남은 거리 × `MGR_DEV.rate` × 출전 비중(`p.mpt`) × 집중 육성 × 감독 육성 효과
+  - 2군 선수는 퓨처스리그 20경기를 뜀 (`mgrFarmMonth`, 기록은 `p.fline`). 2군 출전은 1군의 0.8배로 침
+  - 집중 육성 `p.focus` (5명까지): 1.3배 + 고른 훈련 능력치에 절반이 몰림 (`MGR_DEV_FOCUS`)
+  - 그래서 비시즌 성장(`mgrAgeUp`)은 만 25세 이하만 예전보다 작게 함
+  - 병역 `p.mil`: 상무(비시즌, 3명까지 지원)·현역(비시즌에 직접 보내거나, 만 28세 미필은 강제)으로 가면 `team.army` 로 빠졌다가 2년 뒤 올스타 휴식기에 2군으로 복귀
+  - 아시안게임(2026년부터 4년마다) 금메달이면 대표팀 미필 선수 병역 혜택
+- 코치진 (coach.js): `team.coaches[보직] = { name, age, abil, bio, y }`. 능력 60이 평균, `mgrCoachK` = (능력-60)/20
+  - 타격·투수·배터리 → `mgrMod` 컨디션, 2군 감독·타격·투수 → `mgrGrowTeam` 성장 배율, 트레이닝 → 부상 위험, 수석 → 승률 조금
+  - 시즌 중 한 번 개편 (`mgrCoachShake`, 다음 달 +1). 단장 '코치 교체 요구'(stages.js t3)를 받아들이면 타격·투수 코치가 바뀜
+  - 겨울 (`mgrCoachWinter`): 나이·은퇴, 다른 구단 교체, 능력 70 넘는 우리 코치는 빼 가기도 함, 코치 시장 `mgr.coachPool` (2번 요청)
+  - 은퇴한 이름난 선수(`mgr.alumni`)가 코치 후보로도 나옴
+- 해외 진출 (abroad.js): 1군 7시즌·병역 마침·만 31세 이하·능력 70 이상이면 겨울에 포스팅 요청
+  - 계약 규모 `mgrMlbDeal`, 이적료 `mgrPostFee` (한미 협정 20/17.5/15%). 이적료는 그해 예산(`team.budget`)에 얹었다가 다음 비시즌에 뺌 (`team.feeBack`)
+  - 해외파 `mgr.abroad`. 돌아올 땐 원소속 구단이 먼저 (내 구단이면 결정 카드). 두 번 막힌 선수는 FA 때 해외로 감
+- 국가대표 (abroad.js): WBC (2026부터 3년마다, 캠프), 올림픽 (2028, 휴식기, 메달이면 병역 혜택), 프리미어12 (2027부터 3년마다, 비시즌)
+  - 대표팀은 리그 전체에서 능력순 (WBC는 해외파 포함). 다녀온 투수는 피로, 일부는 다음 달 부상 위험 3배 (`p.risk`)
+- 연봉 규정 (salary.js): 샐러리캡 초과 1회 50% / 2회 연속 100% + 1라운드 9단계 하락 / 3회부터 150% (`mgrCapFine`, `mgrCapOrder`)
+  - 외국인: 신규 100만 달러, 재계약 180만, 3명 합계 400만 달러 (`MGR_FRN_CAP`, 시즌 중 교체는 남은 달만큼)
+  - 연봉 협상 (`mgrNegoAsk`): 작년 WAR 2 넘는 선수 3명까지. 버티면 캠프 지각(`p.late`, 4월 컨디션 -2.5), 끝까지 가면 연봉조정
+  - 육성선수 `p.ys`: 1군 등록은 5월부터 (등록하면 정식 선수로 바뀜). 겨울에 능력 51 넘으면 정식 계약
+- 홈구장 (`MGR_PARKS`, manager-data.js): 구장마다 홈런·득점 배율. `mgrParkLine` 이 기록만 바꾸고 WAR는 그대로
+- 화면: 버튼에 `data-act="이름"` 을 달면 `MGR_ACTS[이름]` 이 실행되고, 끝나면 저장하고 다시 그림
+- 잠재력은 전력분석팀·스카우트 평가(★1~5, `mgrPotSeen`)로만 보임. 선수마다 정해진 오차가 있음 (우리 선수는 덜 틀림)
+- 성장유형(grow)·성격(pers)은 감독 화면에도 안 보여 줌. 다른 구단 선수 능력은 범위로만
+- 아직 없는 것: 매 경기 직접 지휘, 국가대표 감독, 웨이버·방출 선수 영입
+
+## 화면 크기 (css 맨 아래 @media)
+
+- 폰 (759px 이하): 한 줄 세로, 탭 5칸 2줄
+- 태블릿 (760px~): 가운데 760px
+- PC (1100px~): 왼쪽 메뉴 · 가운데 내용 · 오른쪽 피드 3단 (index.html 의 #side-nav · #main-col · #side-col)
+- 감독 화면은 css 27번 구역 안에 화면 크기별 규칙이 같이 있음 (폰: 탭 4칸 3줄, PC: 왼쪽 메뉴 · 가운데)
+
+## 새 기능 넣는 순서 (예: 새 시스템 `xxx.js`)
+
+1. `js/systems/xxx.js` 만들고 시즌 끝 함수 하나 만듦: `xxxSeason(player, report)`
+2. `flow.js` 의 `afterSeason` 에 한 줄 추가
+3. 선택지가 있으면 `pushChoice(player, { key: "xxx", ... })` 로 보내고
+   `SIDE_CHOICE_KEYS` 에 key 추가, `resolveSideChoice` 에 case 추가
+4. 팬 반응 댓글은 그 파일 맨 아래에 `Object.assign(FAN, { xxx: [...] })` 로 넣고 `sidePool` 에 연결
+5. `index.html` 에 `<script src="js/systems/xxx.js">` 추가 (flow.js 앞)
+
+## 지키는 규칙
+
+- 성장유형·숨은 특성은 화면에 절대 안 보여줌
+- 실제 언론사·커뮤니티 이름 안 씀 (가상)
+- 고정 데이터는 data 폴더에 처음부터 완성된 모양으로 적음. 다른 파일에서 나중에 고치지 않음
+  - 기능에 딸린 문구·업적만 그 기능 파일 맨 아래에서 추가
+- 랜덤 섞기는 `shuffle()` 씀. `sort(() => Math.random() - 0.5)` 는 앞쪽이 덜 섞임
+- localStorage 는 `loadJSON` / `saveJSON` 으로만. 깨진 저장 데이터가 있어도 게임이 안 멈춤
+- 같은 이름의 댓글 묶음(`FAN.xxx`)을 두 파일에서 만들면 뒤에 읽힌 게 앞을 덮어씀 → 이름 겹치지 않게
+- 코드 모양은 Prettier 로 맞춤 (`.prettierrc`: 한 줄 160자). 손으로 줄 맞출 필요 없음
+
+## 혼자 확인하는 법
+
+- `index.html` 더블클릭 → 브라우저에서 바로 실행
+- 문제 생기면 F12 → Console 탭에 빨간 글씨 확인
+- 저장 지우기: Console 에 `localStorage.clear()`
