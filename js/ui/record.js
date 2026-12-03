@@ -23,10 +23,10 @@ function pitRow(label, team, p, cls) {
 }
 
 const BAT_HEAD = (showCS) => `<tr><th class="sticky">연도</th><th>팀</th><th>경기</th><th>타율</th><th>타석</th><th>타수</th>
-  <th>득점</th><th>안타</th><th>2타</th><th>3타</th><th>홈런</th><th>타점</th><th>도루</th><th>볼넷</th><th>삼진</th><th>출루율</th><th>장타율</th><th>OPS</th><th>BABIP</th><th>WAR</th><th>wRC+</th><th>K%</th><th>BB%</th>
+  <th>득점</th><th>안타</th><th>2타</th><th>3타</th><th>홈런</th><th>타점</th><th>도루</th><th>볼넷</th><th>삼진</th><th>출루율</th><th>장타율</th><th>${term("OPS")}</th><th>${term("BABIP")}</th><th>${term("WAR")}</th><th>${term("wRC+")}</th><th>${term("K%")}</th><th>${term("BB%")}</th>
   <th>실책</th><th>수비율</th>${showCS ? "<th>도루저지율</th>" : ""}</tr>`;
 const PIT_HEAD = `<tr><th class="sticky">연도</th><th>팀</th><th>경기</th><th>선발</th><th>승</th><th>패</th>
-  <th>세이브</th><th>홀드</th><th>이닝</th><th>피안타</th><th>피홈런</th><th>볼넷</th><th>삼진</th><th>실점</th><th>자책</th><th>평균자책</th><th>WHIP</th><th>피BABIP</th><th>WAR</th><th>FIP</th><th>K%</th><th>BB%</th><th>실책</th><th>수비율</th></tr>`;
+  <th>세이브</th><th>홀드</th><th>이닝</th><th>피안타</th><th>피홈런</th><th>볼넷</th><th>삼진</th><th>실점</th><th>자책</th><th>평균자책</th><th>${term("WHIP")}</th><th>${term("피BABIP")}</th><th>${term("WAR")}</th><th>${term("FIP")}</th><th>${term("K%")}</th><th>${term("BB%")}</th><th>실책</th><th>수비율</th></tr>`;
 
 // 통산 합계를 표 한 줄 모양으로
 function totalsAsBat(t) {

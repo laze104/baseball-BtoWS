@@ -170,13 +170,13 @@ function projectionLine(pj) {
 // 목표 값 읽기 (report 기준)
 const GOAL_GET = {
   HR: (r) => r.bat && r.bat.HR,
-  AVG: (r) => r.bat && r.bat.AB >= 200 && r.bat.AVG,
-  OPS: (r) => r.bat && r.bat.PA >= 250 && r.bat.OPS,
+  AVG: (r) => r.bat && r.bat.AVG,
+  OPS: (r) => r.bat && r.bat.OPS,
   SB: (r) => r.bat && r.bat.SB,
   RBI: (r) => r.bat && r.bat.RBI,
   PA: (r) => r.bat && r.bat.PA,
   W: (r) => r.pit && r.pit.W,
-  ERA: (r) => r.pit && r.pit.outs >= 90 && r.pit.ERA,
+  ERA: (r) => r.pit && r.pit.outs > 0 && r.pit.ERA,
   K: (r) => r.pit && r.pit.K,
   IP: (r) => r.pit && Math.floor(r.pit.outs / 3),
   SV: (r) => r.pit && r.pit.SV,
@@ -186,6 +186,20 @@ const GOAL_GET = {
   STAR: (r) => (r.awards.includes("올스타") ? 1 : 0),
 };
 const GOAL_FMT = { AVG: fmtRate, OPS: fmtRate, ERA: (v) => v.toFixed(2), WAR: (v) => v.toFixed(1) };
+// 비율 목표는 기준을 채워야 인정 (몇 타석만 치고 4할 같은 건 안 쳐줌)
+const GOAL_MIN = {
+  AVG: { need: 200, unit: "타수", get: (r) => (r.bat ? r.bat.AB : 0) },
+  OPS: { need: 250, unit: "타석", get: (r) => (r.bat ? r.bat.PA : 0) },
+  ERA: { need: 30, unit: "이닝", get: (r) => (r.pit ? Math.floor(r.pit.outs / 3) : 0) },
+};
+// 예/아니오 목표 (올스타, 포스트시즌)
+const GOAL_YES = { PS: ["진출", "아직", "탈락"], STAR: ["선정", "아직", "못 뽑힘"] };
+
+// 목표 옆에 붙는 기준 안내 ("200타수 이상")
+function goalBasis(goal) {
+  const m = GOAL_MIN[goal.key];
+  return m ? `${m.need}${m.unit} 이상` : "";
+}
 
 function makeGoal(key, target, low, label, kind) {
   return { key, target, low: !!low, label, kind, reward: kind === "chal" ? 4 : 2 };
@@ -203,7 +217,11 @@ function goalOptions(player, pj) {
     list.push(makeGoal("HR", Math.round(hr * 1.35 + 3), false, `${Math.round(hr * 1.35 + 3)}홈런`, "chal"));
     const avg = Math.floor(b.AVG * 100) / 100;
     list.push(makeGoal("AVG", avg, false, `타율 ${fmtRate(avg)}`, "real"));
-    if (b.AVG >= 0.27) list.push(makeGoal("AVG", 0.3, false, "3할 타율", "chal"));
+    // 도전은 현실보다 늘 높게: 3할 언저리면 3할, 이미 3할 타자면 2푼 더
+    if (b.AVG >= 0.27) {
+      const chal = Math.max(0.3, Math.round((avg + 0.02) * 100) / 100);
+      list.push(makeGoal("AVG", chal, false, chal === 0.3 ? "3할 타율" : `타율 ${fmtRate(chal)}`, "chal"));
+    }
     const ops = Math.round((b.OPS + 0.08) * 100) / 100;
     list.push(makeGoal("OPS", ops, false, `OPS ${fmtRate(ops)}`, "chal"));
     if (b.SB >= 8) list.push(makeGoal("SB", Math.round(b.SB * 1.3 + 3), false, `${Math.round(b.SB * 1.3 + 3)}도루`, "chal"));
@@ -248,13 +266,24 @@ function goalOptions(player, pj) {
 function goalDone(goal, report) {
   const v = GOAL_GET[goal.key](report);
   if (v === null || v === undefined || v === false) return false;
+  const m = GOAL_MIN[goal.key];
+  if (m && m.get(report) < m.need) return false;
   return goal.low ? v <= goal.target : v >= goal.target;
 }
 
-function goalNow(goal, report) {
+// 지금 값 (기준 못 채웠으면 몇 타수째인지도). final 이면 시즌이 끝난 뒤 말투
+function goalNow(goal, report, final) {
   const v = GOAL_GET[goal.key](report);
-  if (v === null || v === undefined || v === false) return "-";
-  return GOAL_FMT[goal.key] ? GOAL_FMT[goal.key](v) : v;
+  if (v === null || v === undefined || v === false) return final ? "기록 없음" : "-";
+  const yes = GOAL_YES[goal.key];
+  if (yes) return v ? yes[0] : final ? yes[2] : yes[1];
+  const shown = GOAL_FMT[goal.key] ? GOAL_FMT[goal.key](v) : v;
+  const m = GOAL_MIN[goal.key];
+  if (m) {
+    const n = m.get(report);
+    if (n < m.need) return final ? `${shown} · 기준 미달 ${n}/${m.need}${m.unit}` : `${shown} · ${n}/${m.need}${m.unit}`;
+  }
+  return shown;
 }
 
 // ---------------------------------------------
@@ -385,7 +414,7 @@ function finishPhased(player) {
   const last = player.history[player.history.length - 1];
   if (last && report.minorLine) last.minor = report.minorLine; // 2군·콜업 기록 (roster.js)
   report.camp = ctx.camp;
-  report.goals = (ctx.goals || []).map((g) => ({ ...g, done: goalDone(g, report), now: goalNow(g, report) }));
+  report.goals = (ctx.goals || []).map((g) => ({ ...g, done: goalDone(g, report), now: goalNow(g, report, true) }));
   report.expect = ctx.expect;
   report.half1 = ctx.half1 && { rank: ctx.half1.rank, teams: ctx.half1.teams, w: ctx.half1.w, l: ctx.half1.l };
   report.monthlyMvp = ctx.monthlyMvp || [];
@@ -588,7 +617,7 @@ function phaseProgressHtml(player) {
   if (!ctx) return "";
   const r = ctx.report;
   const stage = { camp: "스프링캠프 끝 · 개막 대기", half1: "전반기 끝 · 올스타 휴식기", half2: "정규시즌 끝" }[player.phase] || "";
-  let html = `<div class="phase-box"><h3>${r.year}년 시즌 진행 중 <small>${stage}</small></h3>${phaseStepsHtml(player.phase)}`;
+  let html = `<div class="phase-box"><h3>${r.year}년 시즌 진행 중 <small>${stage}</small></h3>${phaseStepsHtml(player)}`;
   if (ctx.expect) html += `<p class="expect">🏢 구단 목표: <b>${ctx.expect.label}</b> <small>${ctx.expect.desc}</small></p>`;
   if (ctx.camp) {
     html += `<h4>스프링캠프</h4><ul class="camp-lines">${ctx.camp.lines.map((l) => `<li>${l}</li>`).join("")}<li>⚾ ${ctx.camp.ex.line}</li></ul>`;
@@ -618,21 +647,32 @@ function phaseProgressHtml(player) {
       .join("")}</ul>`;
   }
   if (r.news.length) html += `<div class="news">${r.news.map((n) => `<p>📰 ${n}</p>`).join("")}</div>`;
-  html += `<button onclick="setTab('train')">다음: ${phaseButtonText(player)}</button></div>`;
+  // 이 버튼이 바로 다음 구간을 진행함 (답할 메일이 있으면 메일로)
+  html += `<button onclick="advanceFromResult()">${player.pendingChoice ? pendingLabel(player) : phaseButtonText(player)}</button></div>`;
   return html;
 }
 
-function phaseStepsHtml(phase) {
+// 진행 단계: 끝난 구간(done) · 다음 구간(now) · 탈락(out)
+function phaseStepsHtml(player) {
+  const phase = player.phase;
   const steps = ["스프링캠프", "전반기", "후반기", "가을야구"];
   const done = { camp: 1, half1: 2, half2: 3 }[phase] || 0;
-  return `<ol class="phase-steps">${steps.map((s, i) => `<li class="${i < done ? "done" : i === done ? "now" : ""}">${s}</li>`).join("")}</ol>`;
+  const s = player.cur && player.cur.report.standing;
+  const out = phase === "half2" && s && !s.seed; // 정규시즌 끝났는데 가을야구 못 감
+  const item = (name, i) => {
+    if (i === 3 && out) return `<li class="out">가을야구 <small>탈락</small></li>`;
+    if (i < done) return `<li class="done">${name}</li>`;
+    if (i === done) return `<li class="now" aria-current="step">${name} <small>다음</small></li>`;
+    return `<li>${name}</li>`;
+  };
+  return `<ol class="phase-steps" aria-label="시즌 진행 단계">${steps.map(item).join("")}</ol>`;
 }
 
 // 시즌 결과 탭: 끝난 시즌의 캠프·목표 요약
 function seasonGoalsHtml(report) {
   if (!report.goals || !report.goals.length) return "";
   let html = `<h4>시즌 목표 <small>${report.goals.filter((g) => g.done).length}/${report.goals.length} 달성</small></h4><ul class="goals">`;
-  html += report.goals.map((g) => `<li class="${g.done ? "done" : "fail"}"><b>${g.label}</b><span>${g.done ? "달성" : "실패"} (${g.now})</span></li>`).join("");
+  html += report.goals.map((g) => `<li class="${g.done ? "done" : "fail"}"><b>${g.label}</b><span>${g.done ? "달성" : "실패"} · ${g.now}</span></li>`).join("");
   html += "</ul>";
   if (report.expect) {
     const met = expectMet(report.expect, report);

@@ -25,6 +25,21 @@ function mgrArchive(p, team, year) {
   if (p.hist.length > 8) p.hist.shift();
 }
 
+// 새 리그 첫해: 다들 작년 기록이 없어서 라인업·선수단에 숫자가 안 뜸 → 지금 전력으로 작년 한 시즌(6달)을 몰래 돌려 hist 에 넣음
+// 지금 시즌 기록(line)·피로·출전 비중은 그대로 돌려놓음. 기록이 하나라도 있는 팀은 안 건드림
+function mgrSeedHist(mgr) {
+  mgr.histSeed = 1;
+  if (!mgr.season) return; // 시즌 정보가 없는 단계(은퇴 등)는 건너뜀
+  for (const team of mgrTeams(mgr)) {
+    if (team.players.some((p) => p.hist.length)) continue;
+    const keep = team.players.map((p) => [p, p.line, p.fat, p.mpt]);
+    for (const p of team.players) p.line = null;
+    for (let m = 0; m < 6; m++) mgrSimTeam(mgr, team, 24, false); // team-sim.js
+    for (const p of team.players) mgrArchive(p, team, mgr.year - 1);
+    for (const [p, line, fat, mpt] of keep) Object.assign(p, { line, fat, mpt });
+  }
+}
+
 // 한 살 더 먹음: 전성기 전에는 잠재력 쪽으로 크고, 지나면 조금씩 떨어짐
 // bonus: 내 구단 육성 효과 (유망주 캠프, 육성형 감독)
 function mgrAgeUp(p, bonus) {

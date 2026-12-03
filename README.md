@@ -122,6 +122,7 @@ js/
 
   ui/               화면
     effects.js      토스트, 숫자 카운트업, 빠른 진행
+    dialog.js       창(모달) 포커스·Esc·Tab 가두기, 게임 안 확인창(askConfirm·showNotice), 단축키 N, 기록 용어 말풍선(term)
     talk.js         감독 면담 1대1 대화 팝업
     charts.js       선 그래프
     layout.js       PC 화면 오른쪽 피드

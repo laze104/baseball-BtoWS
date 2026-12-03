@@ -5,11 +5,11 @@
 function batRecordHtml(b, lg) {
   return `<table><tr><th>경기</th><th>타율</th><th>홈런</th><th>타점</th><th>득점</th><th>도루</th></tr>
     <tr><td>${b.G}</td><td>${fmtRate(b.AVG)}</td><td>${b.HR}</td><td>${b.RBI}</td><td>${b.R}</td><td>${b.SB}</td></tr>
-    <tr><th>출루율</th><th>장타율</th><th>OPS</th><th>볼넷</th><th>삼진</th><th>WAR</th></tr>
+    <tr><th>출루율</th><th>장타율</th><th>${term("OPS")}</th><th>볼넷</th><th>삼진</th><th>${term("WAR")}</th></tr>
     <tr><td>${fmtRate(b.OBP)}</td><td>${fmtRate(b.SLG)}</td><td>${fmtRate(b.OPS)}</td><td>${b.BB}</td><td>${b.K}</td><td>${b.WAR}</td></tr>
     ${
       b.BABIP !== undefined
-        ? `<tr><th>BABIP</th><th>안타</th><th>2루타</th><th>실책</th><th>수비율</th><th>${b.SBA ? "도루저지" : "타석"}</th></tr>
+        ? `<tr><th>${term("BABIP")}</th><th>안타</th><th>2루타</th><th>실책</th><th>수비율</th><th>${b.SBA ? "도루저지" : "타석"}</th></tr>
     <tr><td>${fmtRate(b.BABIP)}</td><td>${b.H}</td><td>${b.D}</td><td>${b.CH ? b.E : "-"}</td><td>${b.CH ? fmtRate(b.FPCT) : "-"}</td><td>${b.SBA ? `${fmtRate(b.CS / b.SBA)}` : b.PA}</td></tr>`
         : ""
     }${batSaberRow(b, lg)}</table>`;
@@ -18,14 +18,55 @@ function batRecordHtml(b, lg) {
 function pitRecordHtml(p, lg) {
   return `<table><tr><th>경기</th><th>승</th><th>패</th><th>홀드</th><th>세이브</th><th>이닝</th></tr>
     <tr><td>${p.G}</td><td>${p.W}</td><td>${p.L}</td><td>${p.HLD}</td><td>${p.SV}</td><td>${fmtInnings(p.outs)}</td></tr>
-    <tr><th>평균자책</th><th>탈삼진</th><th>볼넷</th><th>피홈런</th><th>WHIP</th><th>WAR</th></tr>
+    <tr><th>평균자책</th><th>탈삼진</th><th>볼넷</th><th>피홈런</th><th>${term("WHIP")}</th><th>${term("WAR")}</th></tr>
     <tr><td>${p.ERA.toFixed(2)}</td><td>${p.K}</td><td>${p.BB}</td><td>${p.HR}</td><td>${p.WHIP.toFixed(2)}</td><td>${p.WAR}</td></tr>
     ${
       p.BABIP !== undefined
-        ? `<tr><th>피BABIP</th><th>피안타</th><th>실점</th><th>자책</th><th>실책</th><th>K/9</th></tr>
+        ? `<tr><th>${term("피BABIP")}</th><th>피안타</th><th>실점</th><th>자책</th><th>실책</th><th>${term("K/9")}</th></tr>
     <tr><td>${fmtRate(p.BABIP)}</td><td>${p.H}</td><td>${p.R}</td><td>${p.ER}</td><td>${p.CH ? p.E : "-"}</td><td>${p.outs ? ((p.K * 27) / p.outs).toFixed(1) : "-"}</td></tr>`
         : ""
     }${pitSaberRow(p, lg)}</table>`;
+}
+
+// 시즌 이벤트 칩 글자: 짧은 이름만 보면 뭔지 몰라서 뜻을 붙임 (report.events 값은 그대로, 다른 데서 includes 로 씀)
+const EVENT_LABEL = {
+  각성: "🔥 각성 시즌: 올해 컨디션 최고",
+  "이도류 각성": "🔥 이도류 각성: 투타 모두 컨디션 최고",
+  슬럼프: "🥶 슬럼프 시즌: 올해 컨디션 바닥",
+  "팀 집중": "🏟️ 팀 집중: 대표팀 대신 소속팀, 컨디션 조금 상승",
+  "감독 신뢰": "👍 감독 신뢰: 올해 컨디션 상승",
+  "멘탈 흔들림": "😣 멘탈 흔들림: 올해 컨디션 하락",
+};
+const eventLabel = (e) => EVENT_LABEL[e] || e;
+
+// 시즌 결과 탭: 위는 '시즌 1면'(성적표·수상·핵심 숫자 4개), 아래는 접는 칸들
+// 접은 칸을 열어 두면 다시 그려도 열린 채로 (이번 세션 동안만 기억)
+const resultOpen = new Set(["news"]);
+
+function resultFold(id, title, note, body) {
+  if (!body) return "";
+  return `<details class="fold" data-fold="${id}"${resultOpen.has(id) ? " open" : ""}><summary><b>${title}</b>${note ? `<small>${note}</small>` : ""}</summary>${body}</details>`;
+}
+
+// 핵심 숫자 4개 (리그 10위 안이면 순위도, 3위 안이면 금색)
+function keyStatsHtml(report) {
+  const rankOf = (key) => {
+    const r = report.ranks && report.ranks.find((x) => x.key === key);
+    return r && r.rank <= 10 ? r.rank : 0;
+  };
+  const cell = (label, value, key) => {
+    const rk = key ? rankOf(key) : 0;
+    return `<div><span>${label}</span><b>${value}</b>${rk ? `<small class="${rk <= 3 ? "top" : ""}">리그 ${rk}위</small>` : ""}</div>`;
+  };
+  let html = "";
+  const b = report.bat;
+  const p = report.pit;
+  if (b && b.G) html += `<div class="key-stats">${cell("타율", fmtRate(b.AVG), "avg")}${cell("홈런", b.HR, "hr")}${cell(term("OPS"), fmtRate(b.OPS), "ops")}${cell(term("WAR"), b.WAR)}</div>`;
+  if (p && p.G) {
+    const main = p.SV >= 10 ? cell("세이브", p.SV, "sv") : p.HLD >= 10 ? cell("홀드", p.HLD, "hld") : cell("승", `${p.W}<small>-${p.L}</small>`, "w");
+    html += `<div class="key-stats">${cell("평균자책", p.ERA.toFixed(2), "era")}${main}${cell("탈삼진", p.K, "k")}${cell(term("WAR"), p.WAR)}</div>`;
+  }
+  return html;
 }
 
 function showSeasonResult(report) {
@@ -34,8 +75,8 @@ function showSeasonResult(report) {
     box.innerHTML = "<p class='empty'>아직 치른 시즌이 없어요.</p>";
     return;
   }
-  let html = `<h3>${report.year}년 (${koreanAge(report.age)}세) 시즌 <small>${LEAGUES[report.league].name} · ${report.team}</small></h3>`;
-
+  // ----- 1면: 팀 성적, 수상, 내 핵심 숫자 -----
+  let front = `<h3>${report.year}년 (${koreanAge(report.age)}세) 시즌 <small>${LEAGUES[report.league].name} · ${report.team}</small></h3>`;
   if (report.standing) {
     const s = report.standing;
     const ps = s.seed
@@ -43,55 +84,88 @@ function showSeasonResult(report) {
       : s.psLabel
         ? ` <span class="ps out">${s.psLabel} 탈락</span>`
         : "";
-    html += `<p class="standing">${s.group ? `${s.group} ` : ""}<b>${s.rank}위</b> / ${s.teams}팀 · ${s.w}승 ${s.l}패${ps}</p>`;
+    front += `<p class="standing">${s.group ? `${s.group} ` : ""}<b>${s.rank}위</b> / ${s.teams}팀 · ${s.w}승 ${s.l}패${ps}</p>`;
   }
-  if (report.events.length) html += `<p class="chips">${report.events.map((e) => `<span>${e}</span>`).join("")}</p>`;
-  if (report.hsLeague) html += hsLeagueHtml(report.hsLeague);
-  if (report.hsTournaments) html += hsTournamentHtml(report.hsTournaments);
-  if (report.collegeCups) html += hsTournamentHtml(report.collegeCups, "대학 전국대회 성적");
-  if (report.standing && report.standing.table) html += standingTableHtml(report);
-  if (report.standing && report.standing.monthly) html += monthlyChartHtml(report);
-  if (report.half1)
-    html += `<p class="small">전반기 ${report.half1.rank}위 (${report.half1.w}승 ${report.half1.l}패) → 최종 ${report.standing ? report.standing.rank + "위" : "-"}</p>`;
-  if (report.bat) html += `<h4>타격 <small>${report.bat.role}</small></h4>` + batRecordHtml(report.bat, report.league);
-  if (report.pit) html += `<h4>투구 <small>${report.pit.role}</small></h4>` + pitRecordHtml(report.pit, report.league);
-  html += minorLineHtml(report); // 2군·콜업 기록 (roster.js)
+  if (report.postseason) front += postseasonHtml(report);
+  if (report.hsLeague) front += hsLeagueHtml(report.hsLeague);
+  if (report.hsTournaments) front += hsTournamentHtml(report.hsTournaments);
+  if (report.collegeCups) front += hsTournamentHtml(report.collegeCups, "대학 전국대회 성적");
+  // 수상·선정은 한 줄로 모음 (우승·MVP 가 뉴스 사이에 묻히지 않게)
+  const honors = [];
+  const star = report.allStar ? `⭐ 올스타${report.allStar.fanPick ? " (팬 투표 1위)" : ""}${report.allStar.mvp ? " · 미스터 올스타" : ""}` : "";
+  report.awards.forEach((a) => honors.push(a === "올스타" && star ? `<span>${star}</span>` : awardChip(a)));
+  if (report.national) honors.push(`<span>🇰🇷 ${report.national.name} ${report.national.result}</span>`);
+  if (star && !report.awards.includes("올스타")) honors.push(`<span>${star}</span>`);
+  (report.monthlyMvp || []).forEach((m) => honors.push(`<span>🗓️ ${m}월 ${report.league === "MLB" ? "이달의 선수" : "월간 MVP"}</span>`));
+  (report.newAchievements || []).forEach((a) => honors.push(`<span>🏅 업적: ${a}</span>`));
+  if (honors.length) front += `<p class="chips awards">${honors.join("")}</p>`;
+  front += keyStatsHtml(report);
+  const sub = [];
+  if (report.bat && report.bat.G) sub.push(`타자 ${report.bat.role}`);
+  if (report.pit && report.pit.G) sub.push(`투수 ${report.pit.role}`);
+  if (report.fameChange) sub.push(`팬 여론 ${report.fameChange > 0 ? "+" : ""}${report.fameChange}`);
+  if (report.salary) sub.push(`연봉 ${fmtMoney(report.salary)}`);
+  if (sub.length) front += `<p class="small">${sub.join(" · ")}</p>`;
+  if (report.events.length) front += `<p class="chips">${report.events.map((e) => `<span>${eventLabel(e)}</span>`).join("")}</p>`;
+  front += seasonGoalsHtml(report); // 캠프 때 세운 목표 (phases.js)
+
+  // ----- 접는 칸들 -----
+  let html = `<section class="season-front">${front}</section>`;
+  // 뉴스 (제목 누르면 뉴스 탭 기사로, news.js)
+  html += resultFold(
+    "news",
+    "뉴스",
+    `${report.news.length}건 · 제목을 누르면 기사 본문`,
+    report.news.length
+      ? `<div class="news">${report.news.map((n, i) => (isArticle(n) ? `<p class="news-link" onclick="openArticle(${i})">📰 ${n}</p>` : `<p>📰 ${n}</p>`)).join("")}</div>`
+      : "",
+  );
+  // 내 기록 전체
+  let rec = "";
+  if (report.bat) rec += `<h4>타격 <small>${report.bat.role}</small></h4>` + batRecordHtml(report.bat, report.league);
+  if (report.pit) rec += `<h4>투구 <small>${report.pit.role}</small></h4>` + pitRecordHtml(report.pit, report.league);
+  rec += minorLineHtml(report); // 2군·콜업 기록 (roster.js)
   if (report.regDays !== undefined)
-    html += `<p class="small">1군 등록 ${report.regDays}일 (FA 1시즌 기준 145일)${report.injDays ? ` · 부상 ${report.injDays}일` : ""}${report.downDays ? ` · 말소 ${report.downDays}일` : ""}</p>`;
-  html += seasonGoalsHtml(report); // 캠프 때 세운 목표 (phases.js)
-  if (report.monthlyMvp && report.monthlyMvp.length)
-    html += `<p class="chips awards">${report.monthlyMvp.map((m) => `<span>🗓️ ${m}월 ${report.league === "MLB" ? "이달의 선수" : "월간 MVP"}</span>`).join("")}</p>`;
-  html += raceChartHtml(report); // 홈런왕·탈삼진왕 레이스 (charts.js)
-  html += trackingHtml(report); // 트래킹 데이터 (broadcast.js)
-  html += nemesisResultHtml(report); // 숙적 맞대결 (nemesis.js)
+    rec += `<p class="small">1군 등록 ${report.regDays}일 (FA 1시즌 기준 145일)${report.injDays ? ` · 부상 ${report.injDays}일` : ""}${report.downDays ? ` · 말소 ${report.downDays}일` : ""}</p>`;
   if (report.ranks) {
-    html += `<h4>리그 순위</h4><p class="chips">${report.ranks
+    rec += `<h4>리그 순위</h4><p class="chips">${report.ranks
       .map((r) => `<span class="${r.rank <= 3 ? "top" : ""}">${r.label} ${r.rank > 30 ? "30위 밖" : r.rank + "위"}</span>`)
       .join("")}</p>`;
   }
-  if (report.national) html += `<p>🇰🇷 ${report.national.name}: <b>${report.national.result}</b></p>`;
-  if (report.awards.length) html += `<p class="chips awards">${report.awards.map((a) => awardChip(a)).join("")}</p>`;
-  if (report.postseason) html += postseasonHtml(report);
-  if (report.races) html += racesHtml(report);
-  if (report.allStar)
-    html += `<p class="small">⭐ 올스타 선정${report.allStar.fanPick ? " (팬 투표 1위!)" : ""}${report.allStar.mvp ? " · 미스터 올스타 (올스타전 MVP)" : ""}</p>`;
-  if (report.salary) html += `<p class="small">올해 연봉 ${fmtMoney(report.salary)} 수령</p>`;
-  if (report.newAchievements && report.newAchievements.length) {
-    html += `<p class="chips awards">${report.newAchievements.map((a) => `<span>🏅 업적: ${a}</span>`).join("")}</p>`;
-  }
-  if (report.fameChange) html += `<p class="small">팬 여론 ${report.fameChange > 0 ? "+" : ""}${report.fameChange}</p>`;
+  rec += trackingHtml(report); // 트래킹 데이터 (broadcast.js)
+  html += resultFold("record", "내 기록 전체", "세부 기록 · 세이버 지표 · 트래킹", rec);
+  // 팀 순위·그래프
+  let team = "";
+  if (report.standing && report.standing.table) team += standingTableHtml(report);
+  if (report.standing && report.standing.monthly) team += monthlyChartHtml(report);
+  if (report.half1)
+    team += `<p class="small">전반기 ${report.half1.rank}위 (${report.half1.w}승 ${report.half1.l}패) → 최종 ${report.standing ? report.standing.rank + "위" : "-"}</p>`;
+  html += resultFold("team", "팀 순위", "순위표 · 월별 순위", team);
+  // 수상 경쟁
+  let race = raceChartHtml(report); // 홈런왕·탈삼진왕 레이스 (charts.js)
+  if (report.races) race += racesHtml(report);
+  html += resultFold("race", "수상 경쟁", "타이틀 레이스 · 수상 기준", race);
+  // 숙적·라이벌
+  let foe = nemesisResultHtml(report); // 숙적 맞대결 (nemesis.js)
   if (report.rival) {
     const r = report.rival;
-    html += `<div class="rival-box"><h4>⚔️ 라이벌 ${r.name} <small>${LEAGUES[r.league].name} · ${r.team} · OVR ${r.ovr}</small></h4>
+    foe += `<div class="rival-box"><h4>⚔️ 라이벌 ${r.name} <small>${LEAGUES[r.league].name} · ${r.team} · OVR ${r.ovr}</small></h4>
       <p>${r.line} · WAR ${r.WAR}${report.bat || report.pit ? ` <span class="${report.WAR >= r.WAR ? "win" : "lose"}">(나 ${report.WAR} → ${report.WAR >= r.WAR ? "승" : "패"})</span>` : ""}</p>
       ${r.awards.length ? `<p class="chips">${r.awards.map((a) => `<span>${a}</span>`).join("")}</p>` : ""}</div>`;
   }
-  // 제목 누르면 뉴스 탭 기사로 (news.js)
-  html += `<div class="news"><h4>뉴스 <small>(제목을 누르면 기사 본문)</small></h4>${report.news.map((n, i) => (isArticle(n) ? `<p class="news-link" onclick="openArticle(${i})">📰 ${n}</p>` : `<p>📰 ${n}</p>`)).join("")}</div>`;
-  html += `<button class="secondary" onclick="setTab('board')">팬 반응 보러 가기 💬</button>`;
-  html += `<button onclick="setTab('train')">다음 시즌 준비하기 ⚾</button>`;
+  html += resultFold("foe", "숙적·라이벌", "", foe);
+  html += `<div class="result-actions"><button class="secondary" onclick="setTab('board')">팬 반응 보러 가기 💬</button>`;
+  html += `<button onclick="setTab('train');scrollToTabTop()">다음 시즌 준비하기 ⚾</button></div>`;
   box.innerHTML = html;
 }
+
+// 접는 칸 열림 상태 기억
+$("tab-result").addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (!d.dataset || !d.dataset.fold) return;
+  if (d.open) resultOpen.add(d.dataset.fold);
+  else resultOpen.delete(d.dataset.fold);
+}, true);
 
 // 고교 전국대회 성적표
 function hsLeagueHtml(list) {

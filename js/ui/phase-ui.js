@@ -24,6 +24,12 @@ function phaseStep(player) {
   afterPhase(player);
 }
 
+// 시즌 결과 탭 맨 아래 진행 버튼: 진행 버튼과 똑같이 다음 구간으로
+// 답할 메일이 남아 있으면 메일 답장 칸으로 보냄 (player-view.js advanceOrGuide)
+function advanceFromResult() {
+  advanceOrGuide();
+}
+
 // 구간 끝날 때마다: 새로 생긴 토스트·큰 알림만 보여줌
 function afterPhase(player) {
   const r = player.cur.report;
@@ -53,7 +59,7 @@ function openCamp(player) {
   const goals = d.goals
     .map(
       (g, i) =>
-        `<label class="camp-goal ${g.kind}"><input type="checkbox" value="${i}"><b>${g.label}</b><small>${g.kind === "chal" ? "도전 · 달성하면 인기 +4" : "현실 · 달성하면 인기 +2"}</small></label>`,
+        `<label class="camp-goal ${g.kind}"><input type="checkbox" value="${i}"><b>${g.label}</b><small>${g.kind === "chal" ? "도전 · 달성하면 인기 +4" : "현실 · 달성하면 인기 +2"}${goalBasis(g) ? ` · ${goalBasis(g)}` : ""}</small></label>`,
     )
     .join("");
   modal.querySelector(".camp-body").innerHTML = `<h3>🌴 ${gameYear(player)}년 스프링캠프 <small>${player.team}</small></h3>
@@ -93,7 +99,7 @@ $("tab-analysis").addEventListener("click", (event) => {
   const key = event.target.dataset.focus;
   if (!key || !currentPlayer) return;
   if (currentPlayer.cur) {
-    alert("시즌 중이라 집중 훈련은 다음 스프링캠프 때 바꿀 수 있어요.");
+    showNotice("집중 훈련은 다음 캠프 때 바꿀 수 있어요", "시즌 중에는 스프링캠프 때 고른 훈련으로 끝까지 가요."); // dialog.js
     return;
   }
   const boxes = [...focusList.querySelectorAll("input")];

@@ -26,6 +26,7 @@ form.addEventListener("submit", (event) => {
   savePlayer(player);
   showPlayer(player);
   setTab("train");
+  window.scrollTo(0, 0); // 만들기 화면 아래쪽에서 눌러도 새 선수 화면은 맨 위부터
 });
 
 seasonButton.addEventListener("click", () => {
@@ -48,8 +49,9 @@ seasonButton.addEventListener("click", () => {
   showToasts(report.toasts); // 작은 기록은 토스트 (effects.js)
 });
 
-retireButton.addEventListener("click", () => {
-  if (!confirm("정말 은퇴할까요? 기록이 랭킹에 올라가요.")) return;
+retireButton.addEventListener("click", async () => {
+  const ok = await askConfirm({ title: "정말 은퇴할까요?", text: "통산 기록이 랭킹에 올라가고, 이 선수로는 더 뛸 수 없어요.", ok: "은퇴하기", danger: true });
+  if (!ok) return;
   retirePlayer(currentPlayer);
   localStorage.removeItem(SAVE_KEY);
   showRetired(currentPlayer);
@@ -58,14 +60,27 @@ retireButton.addEventListener("click", () => {
 // 빠른 진행 켜기·끄기 (effects.js)
 $("fast-button").textContent = fastLabel();
 $("fast-button").classList.toggle("on", fastMode);
+$("fast-button").setAttribute("aria-pressed", String(fastMode));
 $("fast-button").addEventListener("click", toggleFast);
 
-$("reset-button").addEventListener("click", () => {
-  if (!confirm("정말 처음부터 다시 할까요? 지금 선수는 사라져요.")) return;
+// 저장 관리 (훈련 탭 아래 접힌 메뉴): 내보내기 / 지우고 처음부터
+$("save-export").addEventListener("click", exportBackup); // backup.js
+
+$("reset-button").addEventListener("click", async () => {
+  const name = currentPlayer ? currentPlayer.name : "지금 선수";
+  const ok = await askConfirm({
+    title: `${name} 선수를 지우고 처음부터 할까요?`,
+    text: "지운 선수는 되돌릴 수 없어요. 혹시 모르니 저장 파일을 먼저 내보내 두세요. (역대 랭킹·명예의 전당은 그대로 남아요)",
+    ok: "지우고 처음부터",
+    danger: true,
+    extra: { label: "먼저 내보내기", run: exportBackup },
+  });
+  if (!ok) return;
   localStorage.removeItem(SAVE_KEY);
   playerScreen.hidden = true;
   renderDeckPicker();
   createScreen.hidden = false;
+  window.scrollTo(0, 0);
 });
 
 $("new-player-button").addEventListener("click", () => {
@@ -73,6 +88,7 @@ $("new-player-button").addEventListener("click", () => {
   mgrStartButtons();
   renderDeckPicker(); // 방금 은퇴한 선수가 레전드 카드로 나올 수 있음
   createScreen.hidden = false;
+  window.scrollTo(0, 0);
 });
 
 // ---------------------------------------------

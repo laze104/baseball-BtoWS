@@ -26,8 +26,13 @@ function showBoard(player, report) {
   const views = 1000 + comments.length * randomInt(300, 900);
   // 갤러리형(dc) / 커뮤형(fm) 게시판 (news.js applySkin)
   const fm = report.skin === "fm";
-  const post = report.post || { title: report.news[0], body: "이번 시즌 어떻게 봄?" };
-  const link = report.news[0] ? `<p class="post-link" onclick="openArticle(0)">📰 [기사] ${report.news[0]}</p>` : "";
+  // 시즌 중엔 글 제목이 아직 없음 (makePost 는 시즌 끝에). 기사 링크도 뉴스 탭(지난 시즌)과 안 맞아서 뺌
+  const live = report !== player.lastReport;
+  const post =
+    report.post && report.post.title
+      ? report.post
+      : { ...(report.post || {}), title: report.news[0] || `${report.year} 시즌 중간 점검`, body: "이번 시즌 어떻게 봄?" };
+  const link = !live && report.news[0] ? `<p class="post-link" onclick="openArticle(0)">📰 [기사] ${report.news[0]}</p>` : "";
   let html = fandomHtml(player) + memeHtml(player) + `<div class="board ${fm ? "fm" : ""}">`; // 팬심·밈 (fandom.js, meme.js)
   html += `
     <div class="board-title">${fm ? "⚾ 야구 게시판 <small>인기글</small>" : "⚾ 야구 갤러리 <small>개념글</small>"}</div>

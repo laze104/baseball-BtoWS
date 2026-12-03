@@ -38,6 +38,8 @@ function showChoice(player) {
     choicePanel.innerHTML = clutchBoardHtml(player, choice);
   } else {
     choicePanel.innerHTML = mailboxHtml(player); // 메일함 형식 (mail.js)
+    // 선택지에 설명이 하나도 없으면 한 줄 안내 (있는 메일·없는 메일이 섞여 헷갈리지 않게)
+    if (!choice.options.some((o) => o.detail)) choicePanel.insertAdjacentHTML("beforeend", `<p class="mail-note">어떤 답을 하느냐에 따라 반응이 달라져요. 결과는 답장한 뒤 알려 드려요.</p>`);
   }
   for (const option of choice.options) {
     const button = document.createElement("button");
@@ -73,6 +75,8 @@ function showChoice(player) {
         console.error("화면 그리기 실패", e);
       }
       showBigMoments(moments);
+      // 큰 화면이 안 뜨는 답장도 결과를 한 줄로 알려 줌 (결정적 순간은 중계 화면이 따로 있음)
+      if (key !== "clutch" && !moments.length) showToasts([{ icon: "✉️", text: news.length ? news[0] : `답장 보냄: ${option.label}` }]);
     });
     choicePanel.appendChild(button);
   }

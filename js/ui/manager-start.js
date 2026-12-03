@@ -20,8 +20,9 @@ function mgrStartButtons() {
 }
 
 // 감독 만들기 화면 열기. entry: 랭킹에 있는 은퇴 선수 기록 (주면 바로 2막 코치 시절부터)
-function mgrOpenCreate(entry) {
-  if (mgrLoad() && !confirm("이미 진행 중인 감독이 있어요. 새로 시작하면 그 감독은 사라져요. 계속할까요?")) return;
+async function mgrOpenCreate(entry) {
+  if (mgrLoad() && !(await askConfirm({ title: "이미 진행 중인 감독이 있어요", text: "새로 시작하면 그 감독은 사라져요.", ok: "새로 시작", danger: true })))
+    return;
   mgrDraft = { step: "pick", bg: "star", name: "" };
   createScreen.hidden = true;
   playerScreen.hidden = true;
@@ -154,7 +155,7 @@ $("mgr-continue-btn").addEventListener("click", () => showManager());
 $("mgr-legacy-btn").addEventListener("click", () => {
   const p = currentPlayer;
   if (p && p.banned) {
-    alert("영구 제명된 선수는 지도자가 될 수 없어요.");
+    showNotice("지도자가 될 수 없어요", "영구 제명된 선수는 감독·코치를 맡을 수 없어요."); // dialog.js
     return;
   }
   // 방금 은퇴한 선수의 랭킹 기록을 찾음. 못 찾으면(50위 밖) 고르는 화면으로

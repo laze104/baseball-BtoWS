@@ -34,6 +34,7 @@
    28. 화면 크기별: 폰
    29. 화면 크기별: 태블릿
    30. 화면 크기별: PC 3단 (왼쪽 메뉴 · 가운데 · 오른쪽 피드)
+   맨 끝: 움직임 줄이기 (prefers-reduced-motion)
    ============================================= */
 
 /* ========== 0. 테마 색 (v1.03) ==========
@@ -63,11 +64,13 @@
   --bad2: #ff5d5d;
   --bad3: #d2534f;
   --blue: #5aa9ff;
+  --badge: #c43c38; /* 안 읽음 배지 (흰 글자와 대비 5:1) */
   --grad-gold: linear-gradient(135deg, #ffd978 0%, #f0b83c 45%, #d9951c 100%);
   --grad-panel: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0) 60%);
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.38), 0 2px 6px rgba(0, 0, 0, 0.25);
   --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.3);
-  --glow-gold: 0 6px 22px rgba(240, 184, 60, 0.28);
+  /* 금색 버튼·칩이 떠 보이는 그림자. 색 번짐(글로우) 대신 아래로 떨어지는 어두운 그림자 */
+  --lift: 0 4px 12px rgba(0, 0, 0, 0.4);
   --radius: 16px;
   /* 감독 모드 뉴스 탭 신문 (종이색은 테마와 상관없이 밝게) */
   --paper: #f2ede1;
@@ -110,15 +113,10 @@ h1 {
   font-weight: 900;
   letter-spacing: -0.02em;
   margin: 8px 0 18px;
-  background: linear-gradient(180deg, #ffffff 0%, #ffe3a1 55%, var(--gold) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 2px 12px rgba(240, 184, 60, 0.25));
+  color: var(--gold2);
 }
 h1::before {
   content: "⚾ ";
-  -webkit-text-fill-color: initial;
 }
 h2,
 h3,
@@ -170,7 +168,7 @@ select:focus {
   box-shadow: 0 0 0 3px rgba(240, 184, 60, 0.18);
 }
 input::placeholder {
-  color: #5d6884;
+  color: var(--muted);
 }
 select option {
   background: var(--panel);
@@ -192,7 +190,7 @@ button {
   cursor: pointer;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    var(--glow-gold);
+    var(--lift);
   transition:
     transform 0.12s ease,
     box-shadow 0.15s ease,
@@ -261,8 +259,10 @@ button:focus-visible {
   text-align: right;
 }
 
+/* OVR 단계: 보통 금색 → 60 이상 밝은 금색 굵게 → 70 이상 레전드 (빨강은 경고처럼 읽혀서 안 씀) */
 .ovr.high {
-  color: var(--bad2);
+  color: var(--gold2);
+  font-weight: 800;
 }
 
 /* ========== 2. 시즌 진행 버튼, 집중 훈련, 선택지 ========== */
@@ -270,6 +270,13 @@ button:focus-visible {
   margin-top: 16px;
   padding-top: 8px;
   border-top: 1px solid var(--raise);
+}
+/* 제목 옆 설명은 제목 아래 한 줄로 (제목 줄 사이에서 끊기지 않게) */
+#season-panel > h3 small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
 }
 
 #focus-list {
@@ -291,13 +298,32 @@ button:focus-visible {
   cursor: pointer;
 }
 
-#focus-list input {
-  display: none;
+/* 체크박스는 눈에만 안 보이게 (display:none 이면 키보드·화면 낭독기로 못 고름) */
+#focus-list input,
+.camp-prog input,
+.camp-goal input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+#focus-list label,
+.camp-prog,
+.camp-goal {
+  position: relative;
+}
+#focus-list label:has(input:focus-visible),
+.camp-prog:has(input:focus-visible),
+.camp-goal:has(input:focus-visible) {
+  outline: 2px solid var(--gold2);
+  outline-offset: 2px;
 }
 #focus-list label:has(input:checked) {
   background: var(--grad-gold);
   border-color: transparent;
-  box-shadow: var(--glow-gold);
+  box-shadow: var(--lift);
   color: var(--deep);
   font-weight: bold;
 }
@@ -317,12 +343,135 @@ button.secondary {
 button.secondary:hover:not(:disabled) {
   background: linear-gradient(180deg, #31415f, var(--raise2));
 }
+/* 지우기처럼 되돌릴 수 없는 일 */
+button.danger {
+  background: var(--badge); /* 흰 글자와 대비 5:1 */
+  color: #fff;
+}
+button.danger:hover:not(:disabled) {
+  background: #a9322f;
+}
+/* 눈에 덜 띄는 위험 링크 (저장 관리 안 '지우고 처음부터') */
+button.danger-link {
+  width: auto;
+  padding: 10px 2px;
+  background: none;
+  color: var(--bad);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  box-shadow: none;
+}
+button.danger-link:hover {
+  color: var(--bad2);
+  transform: none;
+}
+
+/* 훈련 탭 아래: 빠른 진행 + 단축키 안내 + 저장 관리 */
+#game-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--raise);
+}
+.key-hint {
+  margin: 0;
+}
+#game-tools .game-menu {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--raise2);
+  border-radius: 4px;
+  background: var(--deep);
+  color: var(--soft);
+  font: 600 12px/18px var(--font);
+  text-align: center;
+}
+/* 손가락 화면엔 단축키가 없으니 안내도 숨김 */
+@media (hover: none) {
+  .key-hint {
+    display: none;
+  }
+}
+.game-menu {
+  margin-top: 10px;
+}
+.game-menu summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 14px;
+}
+.game-menu[open] summary {
+  margin-bottom: 4px;
+}
+
+/* 게임 안 확인창 (dialog.js) */
+#confirm-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 7, 14, 0.72);
+}
+#confirm-modal[hidden] {
+  display: none;
+}
+.confirm-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 20px 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.confirm-card h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.confirm-card p {
+  margin: 0 0 12px;
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.confirm-actions button {
+  flex: 1 1 140px;
+  margin: 0;
+  min-height: 44px;
+}
+
+/* 빠른 진행은 작은 켜기·끄기 버튼 (주 버튼과 겨루지 않게 폭은 글자만큼) */
+#fast-button {
+  width: auto;
+  margin: 0;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
 #fast-button.on {
-  background: linear-gradient(180deg, #3a2f12, #2a220d);
+  background: var(--gold-bg);
   color: var(--gold2);
-  box-shadow:
-    inset 0 0 0 1px rgba(240, 184, 60, 0.55),
-    var(--glow-gold);
+  box-shadow: inset 0 0 0 1px var(--gold-deep);
 }
 
 .gain {
@@ -345,9 +494,13 @@ button.secondary:hover:not(:disabled) {
 }
 
 /* ========== 3. 시즌 결과, 커리어, 은퇴 화면 ========== */
+/* OVR 70 이상: 전광판 하이라이트처럼 금색 판에 어두운 글씨 */
 .ovr.legend {
-  color: #ffd700;
-  text-shadow: 0 0 6px #ffb300;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--gold);
+  color: var(--deep);
+  font-weight: 800;
 }
 .stage {
   display: flex;
@@ -356,13 +509,12 @@ button.secondary:hover:not(:disabled) {
   font-size: 14px;
 }
 
+/* 답할 메일·선택지: 상자 대신 금색 윗선으로 구분 (가운데 칸 안에 카드를 또 넣지 않음) */
 #choice-panel {
   margin-top: 16px;
-  padding: 14px;
-  background: linear-gradient(180deg, rgba(240, 184, 60, 0.1), rgba(240, 184, 60, 0.02)), var(--panel2);
-  border: 1px solid rgba(240, 184, 60, 0.28);
-  border-radius: 14px;
-  box-shadow: var(--shadow-sm);
+  padding: 14px 0 16px;
+  border-top: 2px solid var(--gold-deep);
+  border-bottom: 1px solid var(--line);
 }
 #choice-panel p {
   margin-top: 0;
@@ -422,6 +574,112 @@ table tr:hover > td {
   color: var(--soft);
 }
 
+/* 시즌 결과 탭: 1면 + 접는 칸 (season-result.js) */
+.season-front h3 {
+  margin-top: 0;
+}
+.season-front .standing {
+  font-size: 17px;
+}
+/* 핵심 숫자: 야간 경기 전광판 띠 (LIVE 중계판과 같은 어두운 판 + 금색 선, 상자가 아니라 띠) */
+.key-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 14px 0 4px;
+  background: var(--deeper);
+  border-top: 2px solid var(--gold-deep);
+  border-bottom: 2px solid var(--gold-deep);
+}
+.key-stats + .key-stats {
+  margin-top: 0;
+  border-top: 1px solid var(--line);
+}
+.key-stats div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+}
+.key-stats div + div {
+  border-left: 1px solid var(--line);
+}
+.key-stats span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.key-stats b {
+  color: var(--gold2);
+  font-size: 28px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.key-stats b small {
+  font-size: 15px;
+}
+.key-stats small {
+  font-size: 12px;
+}
+.key-stats small.top {
+  color: var(--gold2);
+  font-weight: 600;
+}
+details.fold {
+  border-top: 1px solid var(--line);
+}
+details.fold:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+details.fold > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  padding: 12px 2px;
+  cursor: pointer;
+  list-style: none;
+}
+details.fold > summary::-webkit-details-marker {
+  display: none;
+}
+details.fold > summary::after {
+  content: "열기";
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+details.fold[open] > summary::after {
+  content: "접기";
+}
+details.fold > summary b {
+  font-size: 16px;
+}
+details.fold > summary small {
+  font-size: 12px;
+}
+details.fold > summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+details.fold[open] {
+  padding-bottom: 12px;
+}
+details.fold > :nth-child(2) {
+  margin-top: 0;
+}
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.result-actions button {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
 #retired-screen p {
   margin: 6px 0;
 }
@@ -448,7 +706,7 @@ table tr:hover > td {
   margin: 12px 0;
   overflow-x: auto;
 }
-#tabs button {
+#tabs > button {
   flex: 1;
   width: auto;
   margin: 0;
@@ -460,15 +718,42 @@ table tr:hover > td {
   white-space: nowrap;
   box-shadow: 0 0 0 1px var(--edge);
 }
-#tabs button:hover:not(.active) {
+#tabs > button:hover:not(.active) {
   color: var(--text);
   background: rgba(255, 255, 255, 0.07);
   transform: none;
 }
-#tabs button.active {
+#tabs > button.active {
   background: var(--grad-gold);
   color: var(--deep);
-  box-shadow: var(--glow-gold);
+  box-shadow: var(--lift);
+}
+/* 탭 배지: 메일 안 읽은 수 / 뉴스·반응 새 소식 점 (player-view.js refreshTabBadges) */
+.tab-badge {
+  display: inline-block;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--badge);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  vertical-align: 1px;
+}
+.tab-badge.dot {
+  min-width: 8px;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  vertical-align: 3px;
+}
+/* 아래쪽 진행 바는 폰에서만 (28번 구역) */
+#go-bar {
+  display: none;
 }
 
 .empty {
@@ -511,28 +796,15 @@ table tr:hover > td {
 button.choice {
   position: relative;
   text-align: left;
-  padding: 12px 14px 12px 18px;
+  padding: 12px 14px;
   color: var(--text);
   background: linear-gradient(180deg, var(--raise), #1a243a);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-sm);
 }
-button.choice::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 4px;
-  border-radius: 0 4px 4px 0;
-  background: var(--grad-gold);
-}
 button.choice:hover:not(:disabled) {
-  border-color: rgba(240, 184, 60, 0.55);
+  border-color: var(--gold-deep);
   background: linear-gradient(180deg, var(--raise2), var(--raise));
-  box-shadow:
-    0 0 0 1px rgba(240, 184, 60, 0.25),
-    var(--shadow-sm);
 }
 button.choice small {
   display: block;
@@ -565,7 +837,7 @@ button.choice small {
   font-size: 15px;
 }
 .post-meta {
-  color: #888;
+  color: #666;
   font-size: 12px;
   margin: 4px 0 8px;
 }
@@ -595,7 +867,7 @@ button.choice small {
 .best-tag {
   background: #d31900;
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   padding: 1px 4px;
   border-radius: 3px;
   margin-right: 4px;
@@ -605,7 +877,7 @@ button.choice small {
   color: #333;
 }
 .c-head .ip {
-  color: #999;
+  color: #666;
   font-size: 12px;
 }
 .c-head .fixed {
@@ -613,7 +885,7 @@ button.choice small {
 }
 .c-time {
   float: right;
-  color: #aaa;
+  color: #666;
   font-size: 12px;
 }
 .c-body {
@@ -621,7 +893,7 @@ button.choice small {
 }
 .c-foot {
   font-size: 12px;
-  color: #999;
+  color: #666;
 }
 .c-foot .up {
   color: #d31900;
@@ -649,7 +921,7 @@ button.choice small {
   text-align: left;
 }
 .stat-table tr.amateur td {
-  color: #6b7690;
+  color: var(--muted);
 }
 .stat-table tr.total td {
   font-weight: bold;
@@ -729,9 +1001,8 @@ button.choice small {
 }
 .rival-box {
   margin: 12px 0;
-  padding: 8px 12px;
-  background: #2a2f45;
-  border-radius: 8px;
+  padding: 2px 0 2px 12px;
+  border-left: 1px solid var(--raise2);
 }
 .rival-box h4 {
   margin: 0 0 4px;
@@ -810,6 +1081,7 @@ button.choice small {
 }
 .rank-chart {
   width: 100%;
+  max-width: 440px;
   height: auto;
   display: block;
 }
@@ -819,7 +1091,7 @@ button.choice small {
 }
 .rank-chart .axis {
   fill: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .rank-chart .other {
   fill: none;
@@ -894,12 +1166,12 @@ button.choice small {
   border-radius: 4px 4px 0 0;
 }
 .month-bars .val {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text);
   margin-bottom: 2px;
 }
 .month-bars .mon {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   margin-top: 2px;
 }
@@ -957,7 +1229,7 @@ button.choice small {
 }
 .ach li small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .ach li small.by {
@@ -1000,7 +1272,7 @@ button.choice small {
   bottom: 0;
   border-left: 2px dashed var(--text);
 }
-#tabs button {
+#tabs > button {
   font-size: 13px;
 }
 
@@ -1025,7 +1297,7 @@ table.standings tr.in td:first-child {
 }
 table.standings .seed {
   color: var(--good2);
-  font-size: 11px;
+  font-size: 12px;
 }
 .shop-cat {
   margin: 14px 0 6px;
@@ -1045,7 +1317,7 @@ table.standings .seed {
 }
 .shop li .years button small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   color: #3a2e05;
   font-weight: normal;
 }
@@ -1089,7 +1361,6 @@ table.standings .seed {
   animation: big-pop 0.35s ease-out;
   box-shadow:
     0 0 0 4px rgba(240, 184, 60, 0.12),
-    0 0 60px rgba(240, 184, 60, 0.3),
     0 30px 60px rgba(0, 0, 0, 0.5);
 }
 #big-modal.bad .big-card {
@@ -1097,7 +1368,6 @@ table.standings .seed {
   background: radial-gradient(120% 80% at 50% 0%, rgba(210, 83, 79, 0.18), transparent 60%), linear-gradient(180deg, #1d1a2a, var(--deeper));
   box-shadow:
     0 0 0 4px rgba(210, 83, 79, 0.12),
-    0 0 60px rgba(210, 83, 79, 0.3),
     0 30px 60px rgba(0, 0, 0, 0.5);
 }
 #big-modal.good .big-card {
@@ -1105,7 +1375,6 @@ table.standings .seed {
   background: radial-gradient(120% 80% at 50% 0%, rgba(57, 217, 138, 0.16), transparent 60%), linear-gradient(180deg, #13223a, var(--deeper));
   box-shadow:
     0 0 0 4px rgba(57, 217, 138, 0.12),
-    0 0 60px rgba(57, 217, 138, 0.28),
     0 30px 60px rgba(0, 0, 0, 0.5);
 }
 .big-kicker {
@@ -1121,7 +1390,6 @@ table.standings .seed {
   letter-spacing: -0.03em;
   margin: 0 0 14px;
   color: var(--gold);
-  text-shadow: 0 4px 24px rgba(240, 184, 60, 0.35);
 }
 #big-modal.bad .big-title {
   color: var(--bad);
@@ -1284,12 +1552,11 @@ form label.school-field select {
 
 /* ========== 9. 저장 내보내기, 포스트시즌·월별 기록, 답글, 역대 순위, 뉴스 탭 ========== */
 /* 저장 파일 내보내기·불러오기 (backup.js) */
+/* 만들기 화면 아래 칸들: 큰 판 안에 상자를 또 넣지 않고 윗선으로만 나눔 */
 #backup-box {
-  margin-top: 14px;
-  padding: 14px;
-  border: 1px solid var(--edge);
-  border-radius: 14px;
-  background: var(--panel2);
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 #backup-box h3 {
   margin: 0 0 4px;
@@ -1297,7 +1564,6 @@ form label.school-field select {
 }
 #backup-box h3 small {
   font-weight: normal;
-  opacity: 0.7;
 }
 .backup-btns {
   display: grid;
@@ -1308,19 +1574,37 @@ form label.school-field select {
 .file-btn {
   margin-top: 0;
 }
+/* 불러오기는 내보내기와 같은 보조 버튼 (주 버튼은 '선수 만들기' 하나) */
 .file-btn {
+  position: relative;
   display: block;
   padding: 11px 10px;
   font-size: 16px;
   font-weight: 800;
   text-align: center;
-  background: var(--grad-gold);
-  color: var(--deep);
+  background: linear-gradient(180deg, var(--raise2), var(--raise));
+  color: var(--text);
   border-radius: 12px;
   cursor: pointer;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    var(--glow-gold);
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 0 1px var(--edge),
+    var(--shadow-sm);
+}
+.file-btn:hover {
+  background: linear-gradient(180deg, #31415f, var(--raise2));
+}
+/* 파일 칸은 화면에서만 숨김: Tab 으로 가서 Enter 로 열 수 있게 */
+.file-btn input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.file-btn:has(input:focus-visible) {
+  outline: 2px solid var(--gold2);
+  outline-offset: 2px;
 }
 #backup-msg.bad {
   color: var(--bad);
@@ -1330,7 +1614,7 @@ form label.school-field select {
 }
 #version {
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
   opacity: 0.55;
   margin-top: 18px;
@@ -1361,7 +1645,7 @@ form label.school-field select {
   color: #3b4890;
   font-weight: bold;
   margin-left: 4px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .league-pick button {
   width: auto;
@@ -1421,7 +1705,7 @@ form label.school-field select {
   font-size: 14px;
 }
 .np-title {
-  background: #03c75a;
+  background: #087f3f;
   color: #fff;
   padding: 8px 12px;
   font-weight: bold;
@@ -1429,7 +1713,6 @@ form label.school-field select {
 .np-title small {
   font-weight: normal;
   color: #fff;
-  opacity: 0.85;
   margin-left: 6px;
 }
 .np-sub {
@@ -1474,8 +1757,8 @@ form label.school-field select {
   line-height: 1.35;
 }
 .a-head small {
-  color: #888;
-  font-size: 11px;
+  color: #666;
+  font-size: 12px;
 }
 .a-body {
   padding: 4px 14px 14px;
@@ -1488,7 +1771,7 @@ form label.school-field select {
   color: #111;
 }
 .a-meta {
-  color: #888;
+  color: #666;
   font-size: 12px;
   border-bottom: 1px solid #eee;
   padding-bottom: 8px;
@@ -1502,8 +1785,8 @@ form label.school-field select {
   margin: 10px 0;
 }
 .a-copy {
-  color: #aaa;
-  font-size: 11px;
+  color: #666;
+  font-size: 12px;
 }
 .a-react {
   display: flex;
@@ -1532,8 +1815,8 @@ form label.school-field select {
 }
 .a-ud {
   display: block;
-  color: #999;
-  font-size: 11px;
+  color: #666;
+  font-size: 12px;
 }
 /* 커뮤형 게시판 */
 .board.fm .board-title {
@@ -1544,14 +1827,15 @@ form label.school-field select {
 }
 .board-title small {
   font-weight: normal;
+  color: inherit;
   opacity: 0.85;
   margin-left: 6px;
   font-size: 12px;
 }
 .lv {
-  font-size: 10px;
+  font-size: 12px;
   color: #fff;
-  background: #7a8fd1;
+  background: #5468b0;
   border-radius: 3px;
   padding: 0 4px;
   margin-left: 4px;
@@ -1647,7 +1931,7 @@ form label.school-field select {
 .leader li span small {
   color: var(--muted);
   margin-left: 4px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .leader li.mine {
   color: var(--gold);
@@ -1686,7 +1970,7 @@ form label.school-field select {
 .miles li small {
   grid-column: 2;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .velo-bars li {
   display: grid;
@@ -1789,7 +2073,7 @@ details.hl p {
 }
 #big-modal.playing .big-card {
   border-color: var(--muted);
-  box-shadow: 0 0 40px rgba(141, 152, 174, 0.25);
+  box-shadow: var(--shadow);
 }
 /* 결정적 순간 고르기 전 중계 화면 */
 .clutch-board {
@@ -1808,7 +2092,7 @@ details.hl p {
 .cb-top .live {
   background: var(--bad3);
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: bold;
   padding: 2px 6px;
   border-radius: 4px;
@@ -1869,7 +2153,7 @@ details.hl p {
 }
 .cb-vs small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .cb-vs em {
@@ -1994,6 +2278,39 @@ td.saber {
 .mail-open .small {
   color: inherit;
   opacity: 0.8;
+}
+.mail-note {
+  margin: 10px 2px 0;
+  color: var(--soft2);
+  font-size: 13px;
+}
+/* 기록 용어 (wRC+ 등): 점선 밑줄, 올리거나 누르면 설명 */
+abbr.term {
+  text-decoration: underline dotted var(--muted);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+abbr.term:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+#term-tip {
+  position: fixed;
+  z-index: 140;
+  max-width: 260px;
+  padding: 8px 10px;
+  border: 1px solid var(--raise2);
+  border-radius: 8px;
+  background: var(--deeper);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+}
+#term-tip b {
+  color: var(--gold2);
 }
 /* ========== 13. 박스스코어, 수싸움 ========== */
 .cb-memo {
@@ -2277,11 +2594,11 @@ table.records small {
 }
 .s-card em {
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--gold);
 }
 .s-card small {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.35;
 }
 .s-card .s-chain {
@@ -2318,11 +2635,11 @@ table.records small {
 }
 #big-modal.tier3 .big-card {
   border-width: 4px;
-  box-shadow: 0 0 70px rgba(240, 184, 60, 0.7);
+  box-shadow: var(--shadow);
 }
 #big-modal.tier3 .big-title {
-  font-size: 38px;
-  text-shadow: 0 0 12px rgba(240, 184, 60, 0.6);
+  font-size: 42px;
+  color: var(--gold2);
 }
 .count-ball {
   display: flex;
@@ -2395,7 +2712,7 @@ table.records small {
   font-size: 22px;
 }
 .ball-album li small {
-  font-size: 10px;
+  font-size: 12px;
 }
 .ball-album li.on {
   border-style: solid;
@@ -2409,7 +2726,7 @@ table.records small {
 .ball-album li.legend {
   border-color: var(--gold);
   background: var(--gold-bg);
-  box-shadow: 0 0 10px rgba(240, 184, 60, 0.35);
+  box-shadow: inset 0 0 0 1px var(--gold);
 }
 #toasts {
   position: fixed;
@@ -2429,7 +2746,7 @@ table.records small {
   -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(240, 184, 60, 0.6);
   border-radius: 12px;
-  box-shadow: var(--shadow), var(--glow-gold);
+  box-shadow: var(--shadow), var(--lift);
   padding: 8px 12px;
   font-size: 14px;
   animation:
@@ -2609,7 +2926,7 @@ table.records small {
 }
 .fd-row small {
   grid-column: 2 / 4;
-  font-size: 11px;
+  font-size: 12px;
   margin-top: -2px;
 }
 .fd-row.mine span {
@@ -2664,7 +2981,7 @@ table.records small {
 .memes li em {
   margin-left: auto;
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .memes li.flipped b {
@@ -2684,34 +3001,80 @@ table.records small {
 .in-season #position-panel {
   display: none;
 }
+/* 진행 단계: 버튼처럼 안 보이게 점과 선으로 된 진행 줄
+   done 초록 점 / now 금색 테 점 + '다음' / out 탈락 (점선 테, 글자 줄 긋기) */
 .phase-steps {
   display: flex;
-  gap: 4px;
   list-style: none;
   padding: 0;
-  margin: 8px 0;
-  counter-reset: step;
+  margin: 10px 0 12px;
 }
 .phase-steps li {
   flex: 1;
+  position: relative;
   text-align: center;
   font-size: 13px;
-  padding: 6px 2px;
-  border-radius: 8px;
-  background: var(--deep);
-  border: 1px solid var(--edge);
+  line-height: 1.3;
+  padding-top: 20px;
   color: var(--muted);
 }
+.phase-steps li::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 3px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--raise2);
+  background: var(--deep);
+}
+.phase-steps li + li::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--raise2);
+}
+.phase-steps li small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
 .phase-steps li.done {
-  background: rgba(58, 217, 139, 0.12);
-  border-color: rgba(58, 217, 139, 0.3);
-  color: var(--text);
+  color: var(--soft2);
+}
+.phase-steps li.done::before {
+  border-color: var(--good);
+  background: var(--good);
+}
+.phase-steps li.done + li::after {
+  background: var(--good);
 }
 .phase-steps li.now {
-  background: var(--grad-gold);
-  box-shadow: var(--glow-gold);
-  color: var(--deep);
-  font-weight: bold;
+  color: var(--gold2);
+  font-weight: 700;
+}
+.phase-steps li.now::before {
+  border: 3px solid var(--gold);
+  background: var(--gold-bg);
+}
+.phase-steps li.out {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.phase-steps li.out small {
+  text-decoration: none;
+  color: var(--bad);
+}
+.phase-steps li.out::before {
+  border-style: dashed;
+  border-color: var(--muted);
 }
 .phase-box h4 {
   margin: 14px 0 6px;
@@ -2739,10 +3102,11 @@ table.records small {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  margin: 4px 0;
-  border-radius: 8px;
-  background: var(--deep);
+  padding: 7px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.goals li:last-child {
+  border-bottom: 0;
 }
 .goals li span {
   margin-left: auto;
@@ -2751,14 +3115,14 @@ table.records small {
 }
 .goals li em {
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--deep);
   background: #d4694f;
   border-radius: 4px;
   padding: 1px 5px;
 }
-.goals li.done {
-  outline: 2px solid var(--gold);
+.goals li.done b {
+  color: var(--gold2);
 }
 .goals li.done b::before {
   content: "✅ ";
@@ -2826,10 +3190,6 @@ table.records small {
   cursor: pointer;
   margin: 0;
 }
-.camp-prog input,
-.camp-goal input {
-  display: none;
-}
 .camp-prog:has(input:checked),
 .camp-goal:has(input:checked) {
   border-color: var(--gold);
@@ -2845,6 +3205,7 @@ table.records small {
 /* ========== 22. 그래프 (charts.js) ========== */
 .line-chart {
   width: 100%;
+  max-width: 440px;
   height: auto;
   display: block;
   margin: 4px 0;
@@ -2855,7 +3216,7 @@ table.records small {
 }
 .line-chart .axis {
   fill: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .line-chart .end {
   fill: var(--text);
@@ -3044,7 +3405,7 @@ table.records small {
   text-align: left;
 }
 .mu-tag {
-  font-size: 11px;
+  font-size: 12px;
   padding: 1px 6px;
   border-radius: 8px;
   margin-left: 4px;
@@ -3079,9 +3440,6 @@ table.records small {
 .side-box h4 {
   margin: 0 0 6px;
 }
-.side-box .phase-steps li {
-  font-size: 11px;
-}
 .side-line {
   font-size: 13px;
   margin: 4px 0;
@@ -3103,7 +3461,7 @@ table.records small {
 }
 .side-list li span {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .side-list li.unread {
@@ -3113,24 +3471,19 @@ table.records small {
 .side-list.fans li em {
   display: block;
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 /* ========== 27. 감독 모드 (manager-*.js) ========== */
 #mode-box {
   margin-top: 22px;
-  padding: 14px;
-  border: 1px solid var(--edge);
-  border-radius: 14px;
-  background: linear-gradient(135deg, rgba(90, 169, 255, 0.1), rgba(90, 169, 255, 0.02)), var(--panel2);
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 #mode-box h3 {
   margin: 0 0 8px;
   font-size: 15px;
-}
-#mode-box h3 small {
-  opacity: 0.7;
 }
 .backup-btns:has(> [hidden]) {
   grid-template-columns: 1fr;
@@ -3157,13 +3510,10 @@ button.choice.on {
   color: var(--deep);
   box-shadow:
     inset 0 0 0 2px #fff3c4,
-    var(--glow-gold);
+    var(--lift);
 }
 button.choice.on small {
   color: #3b2c08;
-}
-button.choice.on::before {
-  background: var(--deep);
 }
 
 /* 머리글: 이름, 구단, 신뢰도·팬심 막대 */
@@ -3237,7 +3587,7 @@ button.choice.on::before {
 #mgr-tabs button.active {
   background: var(--grad-gold);
   color: var(--deep);
-  box-shadow: var(--glow-gold);
+  box-shadow: var(--lift);
 }
 #mgr-main h3 {
   margin: 18px 0 6px;
@@ -3366,7 +3716,7 @@ table.standings td.name {
 }
 .mgr-table .badges span {
   padding: 1px 6px;
-  font-size: 11px;
+  font-size: 12px;
 }
 tr.mgr-detail > td {
   white-space: normal;
@@ -3801,7 +4151,7 @@ p.warn {
   color: var(--gold);
 }
 .mgr-leaders small {
-  font-size: 11px;
+  font-size: 12px;
 }
 .mgr-pickteam {
   display: flex;
@@ -3904,14 +4254,106 @@ p.warn {
   section {
     padding: 12px;
   }
-  /* 탭 10개를 5칸 2줄로 (옆으로 안 밀어도 다 보이게) */
-  #tabs {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    overflow: visible;
+  /* 탭 줄: 한 줄로 옆으로 넘기고, 스크롤해도 화면 위에 붙어 있음
+     (예전 5칸 2줄은 화면 위쪽을 100px 넘게 차지했음) */
+  #side-nav {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    margin: 0 -12px;
+    padding: 0 12px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--edge);
   }
-  #tabs button {
-    padding: 8px 2px;
+  #tabs {
+    position: relative;
+    display: flex;
+    gap: 4px;
+    margin: 0;
+    padding: 6px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* 오른쪽 끝을 흐리게 해서 옆에 탭이 더 있다는 걸 보여 줌 */
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+  #tabs::-webkit-scrollbar {
+    display: none;
+  }
+  #tabs > button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  #subtabs {
+    margin: 0 0 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #subtabs button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 12px;
+  }
+  #main-col {
+    padding-top: 12px;
+  }
+  /* 진행 바가 데려갈 때 위에 붙은 탭 줄에 안 가리게 */
+  #choice-panel,
+  #season-panel {
+    scroll-margin-top: 68px;
+  }
+
+  /* 진행 버튼은 아래쪽 진행 바(#go-bar)가 대신함 */
+  #season-button {
+    display: none;
+  }
+  #go-bar {
+    display: block;
+    position: fixed;
+    z-index: 50;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+    background: var(--deeper);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.35);
+  }
+  #go-button {
+    width: 100%;
+    min-height: 50px;
+    margin: 0;
+    font-size: 16px;
+  }
+  /* 진행이 아니라 '고르러 가기'일 때: 금색 대신 조용한 모양 */
+  #go-button.todo {
+    background: var(--raise);
+    color: var(--text);
+    box-shadow: 0 0 0 1px var(--gold-deep) inset;
+  }
+  body:has(#player-screen:not([hidden])) {
+    padding-bottom: 84px;
+  }
+  /* 토스트가 진행 바에 안 가리게 */
+  #toasts {
+    bottom: 84px;
+  }
+
+  /* 손가락 터치 영역 44px */
+  #focus-list label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
+  #player-screen summary {
+    padding-top: 11px;
+    padding-bottom: 11px;
+    line-height: 22px;
+  }
+  .positions button {
+    min-height: 44px;
   }
   #player-header h2 {
     font-size: 20px;
@@ -3998,7 +4440,7 @@ p.warn {
     margin: 0;
     gap: 4px;
   }
-  #tabs button {
+  #tabs > button {
     text-align: left;
     padding: 10px 14px;
     font-size: 15px;
@@ -4050,4 +4492,17 @@ p.warn {
 }
 #mgr-main .mgr-table small.farm {
   opacity: 0.6;
+}
+
+/* ========== 움직임 줄이기 (기기 설정 '동작 줄이기'를 켠 사람) ==========
+   튀어나오기·꽃가루·깜빡임 같은 움직임은 끔. 문자중계 줄이 차례로 나오는 간격(delay)은 그대로 둠 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

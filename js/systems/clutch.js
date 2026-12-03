@@ -33,6 +33,13 @@ function clutchChance(player, side, opt, level) {
   return clamp(0.42 + (stat - level) / 50 + ((nerve || 50) - 50) / 120 + opt.base + analyst, 0.08, 0.9);
 }
 
+// LIVE 카드 선택지 옆 표시: 말 + 대략 몇 % (높음만 셋 나란히 뜨면 고를 이유가 없어서 숫자로 갈라 줌)
+// 능력치 기준 값이라 수싸움 보너스(boxscore.js)는 안 들어감
+function clutchChanceText(p) {
+  const word = p >= 0.75 ? "아주 높음" : chanceLabel(p);
+  return `${word} · 약 ${Math.round(p * 20) * 5}%`;
+}
+
 function maybeClutch(player, report) {
   if (player.retired || (!report.bat && !report.pit)) return;
   const lg = report.league;
@@ -126,7 +133,7 @@ function maybeClutch(player, report) {
     options: opts.map((o) => ({
       id: o.id,
       label: o.label,
-      detail: `${o.big ? "성공하면 대박, 실패하면 역적 · " : ""}성공 가능성 ${chanceLabel(clutchChance(player, side, o, level))}`,
+      detail: `${o.big ? "성공하면 대박, 실패하면 역적 · " : ""}성공 가능성 ${clutchChanceText(clutchChance(player, side, o, level))}`,
     })),
   });
 }

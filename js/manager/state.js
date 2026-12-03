@@ -35,6 +35,11 @@ function mgrLoad() {
       if (p.ovr0 === undefined) p.ovr0 = mgrOvr(p);
     }
   }
+  // 첫해라 작년 기록이 없던 저장 (v1.08 전): 한 번만 채우고 바로 저장 (다시 불러와도 숫자 안 바뀌게)
+  if (!mgr.histSeed) {
+    mgrSeedHist(mgr);
+    mgrSave(mgr);
+  }
   return mgr;
 }
 
@@ -114,6 +119,7 @@ function mgrCreate(info) {
     prot: { p20: [], p35: [] },
   };
   mgrNewLeague(mgr); // season.js
+  mgrSeedHist(mgr); // offseason.js: 작년 기록 (라인업 칸 숫자)
   if (mgr.legacy) mgrApplyLegacy(mgr); // legacy.js: 라이벌 감독, 옛 동료
   mgrMakeOffers(mgr, true); // front.js
   return mgr;

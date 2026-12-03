@@ -21,9 +21,9 @@ function showMoney(player) {
   box.innerHTML = html;
 }
 
-$("tab-money").addEventListener("click", (event) => {
+$("tab-money").addEventListener("click", async (event) => {
   if (event.target.dataset.fireAgent) {
-    if (!confirm(`${currentPlayer.agent.name}와 에이전트 계약을 끝낼까요? 지금 계약 수수료는 계약이 끝날 때까지 계속 나가요.`)) return;
+    if (!(await askConfirm({ title: `${currentPlayer.agent.name}와 에이전트 계약을 끝낼까요?`, text: "지금 계약 수수료는 계약이 끝날 때까지 계속 나가요.", ok: "계약 끝내기", danger: true }))) return;
     const line = `${currentPlayer.name}, ${currentPlayer.agent.name}와 결별`;
     currentPlayer.agent = null;
     addReaction(currentPlayer, currentPlayer.lastReport, [line], FAN.contract, {});
@@ -37,7 +37,7 @@ $("tab-money").addEventListener("click", (event) => {
     const years = Number(event.target.dataset.years);
     const item = SHOP_ITEMS.find((i) => i.id === hire);
     const fee = serviceFee(currentPlayer, item, years);
-    if (!confirm(`${item.name}와 ${years}년 계약할까요? 해마다 ${fmtMoney(fee)}씩 나가요 (올해 분은 지금 결제).`)) return;
+    if (!(await askConfirm({ title: `${item.name}와 ${years}년 계약할까요?`, text: `해마다 ${fmtMoney(fee)}씩 나가요 (올해 분은 지금 결제).`, ok: `${years}년 계약하기` }))) return;
     if (hireService(currentPlayer, hire, years)) {
       const line = `${currentPlayer.name}, ${item.name}와 ${years}년 계약… 몸 관리에 진심`;
       addReaction(currentPlayer, currentPlayer.lastReport, [line], FAN.shopping, { item: item.name });
@@ -50,7 +50,7 @@ $("tab-money").addEventListener("click", (event) => {
   const id = event.target.dataset.buy;
   if (!id) return;
   const item = SHOP_ITEMS.find((i) => i.id === id);
-  if (!confirm(`${item.name}을(를) ${fmtMoney(itemPrice(currentPlayer, item))}에 살까요?`)) return;
+  if (!(await askConfirm({ title: `${item.name}을(를) 살까요?`, text: `가격 ${fmtMoney(itemPrice(currentPlayer, item))}`, ok: "사기" }))) return;
   if (buyItem(currentPlayer, id)) {
     const line = fillText(NEWS.special.shopping, currentPlayer, { item: item.name });
     addReaction(currentPlayer, currentPlayer.lastReport, [line], FAN.shopping, { item: item.name });

@@ -13,12 +13,14 @@ let mgrSpot = ""; // 이름을 눌러서 골라 둔 자리 (다음에 누르는 
 // ---------------------------------------------
 
 // 타자 성적 한 줄 (타율·출루율·장타율·OPS·홈런). 개막 전이라 올해 기록이 없으면 작년 것
+const fmtWar = (v) => (v === undefined || v === null ? "-" : Number(v).toFixed(1));
+
 function mgrSlotLine(p) {
   const l = p.line && p.line.PA ? p.line : null;
   const h = l || p.hist[p.hist.length - 1];
   if (!h || !h.PA) return "";
   const os = h.OBP !== undefined ? ` · 출루 ${fmtRate(h.OBP)} · 장타 ${fmtRate(h.SLG)}` : ""; // 예전 저장의 지난 기록엔 출루·장타가 없음
-  return `<span class="line">${l ? "" : "작년 "}타율 ${fmtRate(h.AVG)}${os} · OPS ${fmtRate(h.OPS)} · ${h.HR}홈런</span>`;
+  return `<span class="line">${l ? "" : "작년 "}타율 ${fmtRate(h.AVG)}${os} · OPS ${fmtRate(h.OPS)} · ${h.HR}홈런 · ${h.SB || 0}도루 · WAR ${fmtWar(h.WAR)}</span>`;
 }
 
 // 투수 성적 한 줄 (승패·ERA·WHIP·홀드·세이브). pen: 불펜이면 홀드·세이브가 0이어도 보여 줌
@@ -30,6 +32,7 @@ function mgrPitSlotLine(p, pen) {
   if (h.WHIP !== undefined) bits.push(`WHIP ${h.WHIP.toFixed(2)}`); // 예전 저장의 지난 시즌 기록에는 WHIP·홀드가 없음
   if (h.HLD !== undefined && (pen || h.HLD)) bits.push(`${h.HLD}홀드`);
   if (pen || h.SV) bits.push(`${h.SV}세이브`);
+  bits.push(`WAR ${fmtWar(h.WAR)}`);
   return `<span class="line">${l ? "" : "작년 "}${bits.join(" · ")}</span>`;
 }
 

@@ -178,8 +178,13 @@ function nextBigMoment() {
   const m = bigQueue.shift();
   if (!m) {
     modal.hidden = true;
+    flushToasts(); // 알림 뜨는 동안 기다리던 토스트 (effects.js)
     return;
   }
+  // 뒤에 알림이 더 남아 있으면 '나머지 건너뛰기' (결과는 시즌 결과 탭에 다 남아 있음)
+  const skip = $("big-skip");
+  skip.hidden = !bigQueue.length;
+  skip.textContent = `남은 알림 ${bigQueue.length}개 건너뛰기`;
   const pbp = m.pbp && m.pbp.length ? m.pbp : null;
   // 중계 중엔 테두리 색으로 결과가 새지 않게 중립색
   modal.dataset.tone = m.tone || "gold";
@@ -217,6 +222,12 @@ $("big-close").addEventListener("click", () => {
   const wasPlaying = $("big-modal").classList.contains("playing");
   nextBigMoment();
   if (wasPlaying) $("big-close").textContent = "확인";
+});
+$("big-skip").addEventListener("click", () => {
+  clearTimeout(pbpTimer);
+  bigQueue = [];
+  $("big-modal").classList.remove("playing");
+  nextBigMoment(); // 남은 게 없으니 닫힘
 });
 $("big-modal").addEventListener("click", (event) => {
   if (event.target.id === "big-modal") nextBigMoment(); // 바깥을 눌러도 닫힘

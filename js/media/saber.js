@@ -117,7 +117,7 @@ function batSaberRow(b, lg) {
   const woba = b.wOBA !== undefined ? b.wOBA : wobaOf(b);
   const k = b.Kp !== undefined ? b.Kp : b.K / b.PA;
   const bb = b.BBp !== undefined ? b.BBp : b.BB / b.PA;
-  return `<tr><th>wRC+</th><th>wOBA</th><th>K%</th><th>BB%</th><th>ISO</th><th>BB/K</th></tr>
+  return `<tr><th>${term("wRC+")}</th><th>${term("wOBA")}</th><th>${term("K%")}</th><th>${term("BB%")}</th><th>${term("ISO")}</th><th>${term("BB/K")}</th></tr>
     <tr><td class="saber">${w}</td><td>${fmtRate(woba)}</td><td>${pct(k)}</td><td>${pct(bb)}</td><td>${fmtRate(iso)}</td><td>${b.K ? (b.BB / b.K).toFixed(2) : "-"}</td></tr>`;
 }
 function pitSaberRow(p, lg) {
@@ -127,7 +127,7 @@ function pitSaberRow(p, lg) {
   const fip = p.FIP !== undefined && p.FIP !== null ? p.FIP : fipOf(p, lg);
   const k = p.Kp !== undefined ? p.Kp : p.K / bf;
   const bb = p.BBp !== undefined ? p.BBp : p.BB / bf;
-  return `<tr><th>FIP</th><th>K%</th><th>BB%</th><th>K-BB%</th><th>BB/9</th><th>HR/9</th></tr>
+  return `<tr><th>${term("FIP")}</th><th>${term("K%")}</th><th>${term("BB%")}</th><th>${term("K-BB%")}</th><th>${term("BB/9")}</th><th>${term("HR/9")}</th></tr>
     <tr><td class="saber">${fipTxt(fip)}</td><td>${pct(k)}</td><td>${pct(bb)}</td><td>${pct(k - bb)}</td><td>${((p.BB * 9) / ip).toFixed(1)}</td><td>${((p.HR * 9) / ip).toFixed(1)}</td></tr>`;
 }
 

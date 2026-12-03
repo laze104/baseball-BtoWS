@@ -66,14 +66,20 @@ function parseBackup(text) {
 
 function importBackup(file) {
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     const data = parseBackup(String(reader.result));
     if (!data) {
       backupMsg("이 게임 저장 파일이 아니에요. 아무것도 안 바꿨어요.", true);
       return;
     }
     const when = data.at ? data.at.slice(0, 10) : "?";
-    if (!confirm(`${when}에 내보낸 기록으로 바꿀까요?\n지금 이 기기에 있는 선수·랭킹은 파일 내용으로 덮어써져요.`)) return;
+    const ok = await askConfirm({
+      title: `${when}에 내보낸 기록으로 바꿀까요?`,
+      text: "지금 이 기기에 있는 선수·랭킹은 파일 내용으로 덮어써져요.",
+      ok: "파일 내용으로 바꾸기",
+      danger: true,
+    }); // dialog.js
+    if (!ok) return;
     try {
       for (const k of BACKUP_KEYS) {
         if (data.keys[k]) localStorage.setItem(k, data.keys[k]);

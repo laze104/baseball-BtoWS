@@ -173,7 +173,15 @@ MGR_ACTS.leave = () => {
 
 // 은퇴: 기록을 감독 명예의 전당에 남기고 저장을 지움
 MGR_ACTS.retire = (mgr, d) => {
-  if (!d.sure && !confirm("정말 감독 생활을 끝낼까요? 통산 기록이 감독 명예의 전당에 남고, 지금 감독은 사라져요.")) return "stop";
+  // 게임 안 확인창 (dialog.js). 예 누르면 sure 붙여서 다시 부름
+  if (!d.sure) {
+    askConfirm({ title: "정말 감독 생활을 끝낼까요?", text: "통산 기록이 감독 명예의 전당에 남고, 지금 감독은 사라져요.", ok: "은퇴하기", danger: true }).then(
+      (ok) => {
+        if (ok && mgrCur) mgrAfterAct(MGR_ACTS.retire(mgrCur, { sure: "1" }));
+      },
+    );
+    return "stop";
+  }
   const e = mgrRetire(mgr);
   mgrCur = null;
   mgrTab = "go";
@@ -193,8 +201,18 @@ MGR_ACTS.retire = (mgr, d) => {
   return "stop";
 };
 
-MGR_ACTS.wipe = () => {
-  if (!confirm("감독 기록을 지우고 처음부터 다시 할까요? 지금 감독은 사라져요. (명예의 전당에도 안 남아요)")) return "stop";
+MGR_ACTS.wipe = (mgr, d) => {
+  if (!d.sure) {
+    askConfirm({
+      title: "감독 기록을 지우고 처음부터 할까요?",
+      text: "지금 감독은 사라지고, 명예의 전당에도 안 남아요.",
+      ok: "지우고 처음부터",
+      danger: true,
+    }).then((ok) => {
+      if (ok && mgrCur) mgrAfterAct(MGR_ACTS.wipe(mgrCur, { sure: "1" }));
+    });
+    return "stop";
+  }
   try {
     localStorage.removeItem(MGR_KEY);
   } catch (e) {
