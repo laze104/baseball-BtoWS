@@ -229,6 +229,8 @@ halfBreak   구간 사이 메일: (전반기 끝) 올스타 발표 → 재활 �
   - 숫자를 고친 뒤에는 리그별 평균을 다시 재 볼 것 (시즌 기록 수백 개를 돌려서 평균)
 - 곁가지 메일(life·locker·sns 등 MAIL_PRIORITY)은 한 번에 2통까지, 넘치면 덜 중요한 것부터 빠짐 (choices.js pushChoice)
 - 고교·대학 이벤트 결과: 드래프트 점수 보정 player.draftAdj (-5~+5), 다음 해 출전 정지 player.amateurBan
+- 이도류 (v1.14에서 올림): 시작 능력치 총량 1.9배 (player.js rollStats), 출전 비중 `TWOWAY_SHARE` 타석 0.85 · 등판 0.8, 성장 0.85배, 부상 13%, 드래프트 +5 (career.js)
+  - 맞춘 기준: 커리어 60개씩 돌려서 통산 WAR 평균이 타자·투수와 비슷하고 MVP 가능성은 조금 높게 (test twbal.js)
 
 ## 감독 모드 (js/manager, js/ui/manager-*.js)
 
@@ -289,10 +291,14 @@ halfBreak   구간 사이 메일: (전반기 끝) 올스타 발표 → 재활 �
 - 연봉 규정 (salary.js): 샐러리캡 상한 `mgrCap(해)` (2025~2028 실제 금액, 그 뒤 해마다 5%), 하한 `mgrFloor` (2027부터)
   - 초과 1회 30% / 2회 연속 50% + 1라운드 9단계 하락 / 3회부터 100% (`MGR_CAP_PEN`, `mgrCapFine`, `mgrCapOrder`). 하한 미달도 30/50/100%
   - 프랜차이즈 예외 (`mgrFranchise`): 한 구단 7시즌 넘은 선수 1명은 연봉 절반만 캡에 셈 (`p.club`, `p.tY`)
+  - 단장이 캡을 지킴: 내 구단 영입(FA·트레이드·웨이버·해외 복귀)은 예산과 캡 중 작은 쪽까지 (`mgrSpendTop`, `mgrSpendNo`)
+  - 겨울 끝에 내년 캡을 넘으면 단장이 연봉 정리 (`mgrGmCapFit`: 트레이드 → 연봉 절반 보조 트레이드 → 재계약 포기). 캡 도전 시나리오 중엔 안 함 (`mgrCapChal`)
   - 외국인: 신규 100만 달러, 재계약 180만, 3명 합계 400만 달러 (`MGR_FRN_CAP`, 시즌 중 교체는 남은 달만큼)
   - 연봉 협상 (`mgrNegoAsk`): 작년 WAR 2 넘는 선수 3명까지. 버티면 캠프 지각(`p.late`, 4월 컨디션 -2.5), 끝까지 가면 연봉조정
   - 육성선수 `p.ys`: 1군 등록은 5월부터 (등록하면 정식 선수로 바뀜). 겨울에 능력 51 넘으면 정식 계약
-- 외국인 교체 (`mgrSwapForeign`)는 실제 선수부터: `REAL_FRN_POOL` (KBO를 거쳐 간 외국인), 아시아쿼터는 `REAL_ASIA_POOL` + NPB 30대 (core/real.js `realForeign`)
+- 외국인 교체 (`mgrSwapForeign`): 단장이 후보 3명 중 400만 달러 총액 안에 드는 제일 나은 선수를 고름 (`MGR_FRN_MARKET`, 시즌 중엔 시장이 얇아 평균 -2)
+  - 내보낸 외국인은 `mgr.frnGone` 에 남김: 리그 전체에서 1년, 내보낸 구단은 4년 동안 다시 안 데려옴
+  - 후보는 실제 선수부터: `REAL_FRN_POOL` (KBO를 거쳐 간 외국인), 아시아쿼터는 `REAL_ASIA_POOL` + NPB 30대 (core/real.js `realForeign`)
 - 선수단 탭 '세부 기록' (`mgrDetailCols`): 타자 2루타·볼넷·삼진·출루율·장타율 등, 투수 피홈런·K/9·BB/9 등. 2군은 퓨처스 기록
 - 홈구장 (`MGR_PARKS`, manager-data.js): 구장마다 홈런·득점 배율. `mgrParkLine` 이 기록만 바꾸고 WAR는 그대로
 - 화면: 버튼에 `data-act="이름"` 을 달면 `MGR_ACTS[이름]` 이 실행되고, 끝나면 저장하고 다시 그림

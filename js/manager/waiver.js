@@ -155,6 +155,10 @@ function mgrWaiverRun(mgr) {
     for (const name of order) {
       if (name === w.from) continue;
       const t = mgrTeamOf(mgr, name);
+      if (t === my && w.claim && mgrSpendNo(mgr, my, p.sal)) {
+        news.push(`📋 웨이버 클레임 취소: ${p.name}. ${mgrSpendNo(mgr, my, p.sal)}`); // salary.js: 예산·샐러리캡
+        continue;
+      }
       if (t === my ? w.claim : mgrWaiverWant(mgr, t, p)) {
         to = t;
         break;

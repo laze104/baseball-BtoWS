@@ -419,7 +419,7 @@ MGR_TABS.front = (mgr) => {
   if (mgr.phase === "offseason" && S.off) {
     const left = S.off.req;
     html += `<h3>스토브리그 <small>단장에게 요청 ${left}번 남음</small></h3><p class="small">감독은 선수를 직접 사 올 수 없어요. 단장에게 요청하면 단장이 예산, 구단 방향, 감독에 대한 신뢰를 보고 정해요. 요청은 성사되든 안 되든 한 번으로 쳐요.</p>`;
-    html += `<p><button class="mini" data-act="fund"${left && !S.off.fund ? "" : " disabled"}>💰 FA 자금 지원 요청</button> <small>${S.off.fund ? "올겨울은 요청했어요" : "모기업에 예산을 더 풀어 달라고 해요 (겨울에 한 번, 샐러리캡의 110%까지)"}</small></p>`;
+    html += `<p><button class="mini" data-act="fund"${left && !S.off.fund ? "" : " disabled"}>💰 FA 자금 지원 요청</button> <small>${S.off.fund ? "올겨울은 요청했어요" : "모기업에 예산을 더 풀어 달라고 해요 (겨울에 한 번, 샐러리캡까지)"}</small></p>`;
     html += `<p class="small">🛡️ 보상선수·2차 드래프트 보호선수 명단은 '알림' 탭에서 직접 짤 수 있어요.</p>`;
     const due = my.players.filter((p) => p.faDue);
     if (due.length) {

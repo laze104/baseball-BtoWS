@@ -22,9 +22,12 @@ const FUTURES_TITLES = ["avg", "hr", "rbi", "w", "era"]; // 퓨처스 리그별 
 // 1. 출전 계획
 // ---------------------------------------------
 
+// 이도류 출전 비중: 타석은 지명타자로 거의 다 나가고, 선발 등판만 조금 줄임 (오타니 2021: 639타석·23선발)
+const TWOWAY_SHARE = { bat: 0.85, pit: 0.8 };
+
 function batterPlan(player, ovr) {
   const league = LEAGUES[player.league];
-  const share = player.type === "twoway" ? 0.75 : 1;
+  const share = player.type === "twoway" ? TWOWAY_SHARE.bat : 1;
   if (isAmateur(player.league)) {
     // 야구 명문대는 주전 경쟁이 치열해서 1~2학년 때는 벤치일 수도 있음
     if (collegeBench(player, ovr)) return { label: "백업", games: Math.round(18 * share), pa: 2.8 };
@@ -45,7 +48,7 @@ function batterPlan(player, ovr) {
 
 function pitcherPlan(player, ovr) {
   const league = LEAGUES[player.league];
-  const share = player.type === "twoway" ? 0.75 : 1;
+  const share = player.type === "twoway" ? TWOWAY_SHARE.pit : 1;
   const isStarter = player.position.startsWith("선발");
   if (isAmateur(player.league)) {
     if (collegeBench(player, ovr)) return { label: "백업", role: "setup", games: 8 };
@@ -133,7 +136,7 @@ function startSeason(player, focusKeys, opts) {
 
   // (2) 랜덤 이벤트
   let gameFactor = 1;
-  let injuryChance = (player.type === "twoway" ? 0.16 : 0.08) + extraInjury;
+  let injuryChance = (player.type === "twoway" ? 0.13 : 0.08) + extraInjury;
   if (hasItem(player, "rehab")) injuryChance /= 2;
   const resting = player.restPlan === player.team; // 감독 면담: 베테랑 체력 관리
   if (resting) injuryChance *= 0.5;
@@ -395,7 +398,7 @@ function baseGrowth(age) {
 function growPlayer(player, focusKeys, report) {
   let base = typedGrowth(player); // 성장유형 반영 (growth.js)
   base = adjustGrowthBase(player, base); // 회춘·전담 셰프 (traits.js)
-  if (player.type === "twoway" && base > 0) base *= 0.7;
+  if (player.type === "twoway" && base > 0) base *= 0.85;
   let bonus = 0;
   if (report.WAR >= 4) bonus += 1;
   if (report.events.includes("각성")) bonus += 1;
@@ -432,7 +435,7 @@ function growPlayer(player, focusKeys, report) {
 function draftScore(player, report) {
   const school = HIGH_SCHOOLS.find((s) => s.name === player.school);
   const schoolBonus = player.league === "HS" && school ? school.level * 2 : 0; // 강팀은 스카우트 노출이 많음
-  const twowayBonus = player.type === "twoway" ? 4 : 0;
+  const twowayBonus = player.type === "twoway" ? 5 : 0;
   const collegeBonus = player.league === "COLLEGE" ? 3 : 0; // 대학에서 검증된 선수
   const warBonus = clamp((report.WAR || 0) * 1.5, 0, 6); // 졸업반 성적
   const cupBonus = hsCupBonus(report); // 전국대회 성적

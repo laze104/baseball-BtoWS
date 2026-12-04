@@ -145,27 +145,56 @@ function mgrBreakTalk(mgr) {
   );
 }
 
-// 제일 부진한 외국인 선수를 새 선수로 바꿈. 바꾼 내용을 글로 돌려줌
-function mgrSwapForeign(mgr, team, old) {
-  // 실제 선수 후보부터 (core/real.js). KBO를 거쳐 간 외국인, 아시아쿼터는 NPB 30대도
-  const taken = new Set(mgrTeams(mgr).flatMap((t) => t.players.map((p) => p.name)));
+// 외국인 시장: 단장이 후보 몇 명을 보고 고름. 시즌 중엔 남은 선수가 적어서 평균이 조금 낮음 (대체 외국인 구인난)
+// 내보낸 외국인은 후보에서 뺌 (mgr.frnGone: { n 이름, y 해, t 구단 }). 방출한 선수가 다음 해 바로 돌아오던 버그 수정
+//   keepY: 리그 전체에서 올해·작년 방출 선수 뺌 / ownY: 내보낸 구단은 4년 동안 다시 안 데려감
+const MGR_FRN_MARKET = { cands: 3, mid: -2, eye: 3, keepY: 1, ownY: 4, cut: 0.85 };
+function mgrFrnGone(mgr, team) {
+  mgr.frnGone = (mgr.frnGone || []).filter((g) => g.y >= mgr.year - MGR_FRN_MARKET.ownY);
+  return mgr.frnGone.filter((g) => g.y >= mgr.year - MGR_FRN_MARKET.keepY || g.t === team.name).map((g) => g.n);
+}
+
+// 후보 한 명. 실제 선수부터 (core/real.js): KBO를 거쳐 간 외국인, 아시아쿼터는 NPB 30대도
+function mgrFrnCand(mgr, old, taken, mid) {
   const r = realForeign(old.frn, mgr.year, old.bat, old.pos, taken);
   const age = r ? mgr.year - r.born : randomInt(25, 32);
-  const ovr = r ? r.ovr - Math.max(0, age - 32) * 1.5 + gauss() * 2 : (old.frn === 2 ? 61 : 68) + gauss() * 4.5;
-  const fresh = mgrNewPlayer(mgr, { pos: r ? REAL_POS[r.pos] || r.pos : old.pos, ovr, age, lv: 1, frn: old.frn, name: r ? r.name : "" });
-  if (r) fresh.real = 1;
+  const ovr = (r ? r.ovr - Math.max(0, age - 32) * 1.5 + gauss() * 2 : (old.frn === 2 ? 61 : 68) + gauss() * 4.5) + (mid ? MGR_FRN_MARKET.mid : 0);
+  let name = r ? r.name : "";
+  for (let i = 0; !r && i < 20 && (!name || taken.has(name)); i++) name = mgrRandomName(mgr, old.frn); // 가상 이름도 겹치지 않게
+  const p = mgrNewPlayer(mgr, { pos: r ? REAL_POS[r.pos] || r.pos : old.pos, ovr, age, lv: 1, frn: old.frn, name });
+  if (r) p.real = 1;
   // 새로 온 외국인: 첫 계약 100만 달러 상한. 시즌 중에 오면 남은 달만큼만 (salary.js)
-  fresh.frnNew = 1;
-  fresh.sal = mgrSalary(fresh);
+  p.frnNew = 1;
+  p.sal = mgrSalary(p);
+  if (mid) p.sal = Math.max(MGR_RULES.minSalary, Math.round((p.sal * (6 - mgr.season.mi)) / 600) * 100);
+  taken.add(p.name);
+  return p;
+}
+
+// 외국인 선수를 새 선수로 바꿈. 바꾼 내용을 글로 돌려줌
+// 단장: 후보 셋 중 400만 달러 총액 안에 들어오는 제일 나은 선수 (눈대중 오차 있음). 넘으면 85%까지 깎아서 부름
+function mgrSwapForeign(mgr, team, old) {
   const S = mgr.season;
-  if (S && ["season", "break"].includes(mgr.phase)) fresh.sal = Math.max(MGR_RULES.minSalary, Math.round((fresh.sal * (6 - S.mi)) / 600) * 100);
+  const mid = !!S && ["season", "break"].includes(mgr.phase);
+  const taken = new Set([...mgrTeams(mgr).flatMap((t) => t.players.map((p) => p.name)), ...mgrFrnGone(mgr, team)]);
+  // 총액에는 남은 외국인 연봉 + 시즌 중이면 나간 선수한테 이미 준 몫까지 들어감
+  const paid = mid ? Math.round((old.sal * S.mi) / 6) : 0;
+  const room = old.frn === 1 ? MGR_FRN_CAP.total - (mgrFrnTotal(team) - old.sal) - paid : Infinity;
+  const cands = [];
+  for (let i = 0; i < MGR_FRN_MARKET.cands; i++) cands.push(mgrFrnCand(mgr, old, taken, mid));
+  const fit = cands.filter((p) => p.sal * MGR_FRN_MARKET.cut <= room);
+  const seen = new Map(fit.map((p) => [p, mgrOvr(p) + gauss() * MGR_FRN_MARKET.eye]));
+  const fresh = fit.length ? mgrBest(fit, (p) => seen.get(p)) : mgrBest(cands, (p) => -p.sal);
+  if (fresh.sal > room) fresh.sal = Math.max(MGR_RULES.minSalary, Math.floor(room / 100) * 100);
+  mgr.frnGone.push({ n: old.name, y: mgr.year, t: team.name });
   team.players.splice(team.players.indexOf(old), 1, fresh);
   for (const slot of team.lineup) if (slot.id === old.id) slot.id = fresh.id;
   team.rot = team.rot.map((id) => (id === old.id ? fresh.id : id));
   if (team.closer === old.id) team.closer = fresh.id;
   team.setup = team.setup.map((id) => (id === old.id ? fresh.id : id));
   if (team.roles && team.roles[old.id]) team.roles[fresh.id] = team.roles[old.id];
-  return `${mgrJ(old.name, "을")} 내보내고 ${mgrJ(fresh.name, "을")} 데려왔어요. (${fresh.pos}, 만 ${fresh.age}세)`;
+  const pay = `연봉 ${fmtMoney(fresh.sal)}${mid ? `, 남은 ${6 - S.mi}달치` : ""}`;
+  return `${mgrJ(old.name, "을")} 내보내고 ${mgrJ(fresh.name, "을")} 데려왔어요. (${fresh.pos}, 만 ${fresh.age}세, ${pay}) 단장이 후보 ${cands.length}명을 보고 골랐어요.`;
 }
 
 // 시즌 중 외국인 교체 (KBO 규정: 한 시즌 2번까지, 8월 15일 등록 마감. 그 뒤에 오면 가을야구 못 뜀)

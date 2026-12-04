@@ -300,7 +300,7 @@ Object.assign(MGR_HANDLERS, {
     const p = a && a.p;
     if (!my || !p) return null;
     const ask = mgrAskSalary(p);
-    if (opt === "sign" && mgrPayroll(my) + ask <= my.budget) {
+    if (opt === "sign" && !mgrSpendNo(mgr, my, ask)) {
       mgrSignFA(p);
       p.lv = 1;
       p.mood = 70;

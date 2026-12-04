@@ -50,7 +50,7 @@ const MGR_STAGE_EV = {
         label: "선수 영입 예산",
         detail: "구단 예산이 늘어요 (샐러리캡 한도 안에서)",
         run(mgr, my) {
-          const add = Math.max(0, Math.min(mgrCap(mgrCapYear(mgr)) * 1.1 - my.budget, Math.round(my.budget * 0.05)));
+          const add = Math.max(0, Math.min(mgrBudgetTop(mgr) - my.budget, Math.round(my.budget * 0.05)));
           my.budget += add;
           return add
             ? `예산이 ${fmtMoney(add)} 늘었어요. 구단 예산 ${fmtMoney(my.budget)}.`

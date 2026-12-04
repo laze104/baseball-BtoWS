@@ -309,7 +309,7 @@ function mgrRequestFA(mgr, pid) {
   const ask = mgrAskSalary(p);
   let why = "";
   if (my.gm === "rebuild" && p.age >= 32) why = `단장: "리빌딩 중에 만 ${p.age}세 FA는 어렵습니다."`;
-  else if (mgrPayroll(my) + ask > my.budget) why = `단장: "예산이 안 됩니다. 연봉 ${fmtMoney(ask)}를 더하면 구단 한도를 넘어요."`;
+  else if (mgrSpendNo(mgr, my, ask)) why = mgrSpendNo(mgr, my, ask);
   else if (Math.random() >= 0.3 + mgr.trust / 150 + (my.gm === "win" ? 0.1 : 0)) why = '단장: "그 돈이면 다른 데 쓰는 게 낫다고 봅니다."';
   else if (Math.random() < 0.2) why = `${mgrJ(p.name, "이")} 다른 구단의 더 큰 제안을 택했어요.`;
   if (why) {
@@ -336,7 +336,7 @@ function mgrRequestFA(mgr, pid) {
   return { ok: true, text };
 }
 
-// FA 자금 지원 요청 (겨울 한 번). 모기업이 예산을 늘려 줌. 샐러리캡의 110%까지
+// FA 자금 지원 요청 (겨울 한 번). 모기업이 예산을 늘려 줌. 샐러리캡까지 (salary.js mgrBudgetTop)
 function mgrRequestFunds(mgr) {
   const err = mgrCanRequest(mgr);
   if (err) return { ok: false, text: err };
@@ -345,7 +345,7 @@ function mgrRequestFunds(mgr) {
   const my = mgrMy(mgr);
   O.req--;
   O.fund = true;
-  const top = mgrCap(mgrCapYear(mgr)) * 1.1;
+  const top = mgrBudgetTop(mgr);
   if (my.budget >= top) return { ok: false, text: '단장: "이미 샐러리캡 끝까지 쓰고 있습니다. 더 쓰면 제재금을 물어요."' };
   const rank = mgr.season.final ? mgr.season.final.indexOf(my.name) + 1 : 5;
   const chance = 0.2 + mgr.trust / 200 + (my.gm === "win" ? 0.2 : my.gm === "rebuild" ? -0.15 : 0) + (mgr.fans >= 70 ? 0.1 : 0) + (rank <= 3 ? 0.1 : 0);
@@ -368,7 +368,7 @@ function mgrRequestKeep(mgr, pid) {
   mgr.season.off.req--;
   const ask = mgrAskSalary(p);
   const old = my.gm === "rebuild" && p.age >= 32;
-  if (mgrPayroll(my) - p.sal + ask > my.budget || Math.random() >= 0.45 + mgr.trust / 200 + (my.gm === "win" ? 0.2 : 0) - (old ? 0.25 : 0)) {
+  if (mgrSpendNo(mgr, my, ask - p.sal) || Math.random() >= 0.45 + mgr.trust / 200 + (my.gm === "win" ? 0.2 : 0) - (old ? 0.25 : 0)) {
     p.keepNo = true;
     return { ok: false, text: `단장: "${p.name}의 요구액 ${fmtMoney(ask)}는 못 맞춥니다. 시장에 나가면 다른 구단이 채 갈 수도 있어요."` };
   }
@@ -395,7 +395,7 @@ function mgrSignTradeIn(mgr, pid) {
   const ask = mgrAskSalary(p);
   let why = "";
   if (my.gm === "rebuild" && p.age >= 32) why = `단장: "리빌딩 중에 만 ${p.age}세 FA는 어렵습니다."`;
-  else if (mgrPayroll(my) + ask > my.budget) why = `단장: "예산이 안 됩니다. 연봉 ${fmtMoney(ask)}를 더하면 구단 한도를 넘어요."`;
+  else if (mgrSpendNo(mgr, my, ask)) why = mgrSpendNo(mgr, my, ask);
   else if (Math.random() >= 0.35 + (p.age >= 32 ? 0.2 : 0) + (from.gm === "rebuild" ? 0.15 : 0) + mgr.trust / 300)
     why = `${mgrShort(f.from)} 단장: "사인앤트레이드까지 해 줄 이유가 없습니다. 시장에서 데려가세요."`;
   if (why) {
@@ -660,6 +660,7 @@ function mgrEndOffseason(mgr) {
   }
 
   mgrAiExtend(mgr); // salary.js: 다른 구단 비FA 다년계약
+  news.push(...mgrGmCapFit(mgr)); // salary.js: 내 구단 캡 넘으면 단장이 연봉 정리
   mgr.year++;
   mgr.age++;
   if (mgr.age >= MGR_RULES.retireAge) {

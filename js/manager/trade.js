@@ -125,7 +125,7 @@ function mgrTradeGM(mgr, gets, gives, x) {
   const my = mgrMy(mgr);
   const m = mgrDealMoney(gets, gives, x);
   const add = m.myAdd;
-  if (add > 0 && mgrPayroll(my) + add > my.budget) return `우리 단장: "연봉 ${fmtMoney(add)}가 늘어나면 구단 예산을 넘습니다."`;
+  if (mgrSpendNo(mgr, my, add)) return mgrSpendNo(mgr, my, add, "우리 단장"); // salary.js: 예산·샐러리캡
   if (m.cash > 0 && mgrRoom(my) - Math.max(0, add) < m.cash) return `우리 단장: "현금 ${fmtMoney(m.cash)}까지 얹을 여유는 없습니다."`;
   const hole = mgrTradeHole(my, gives, gets);
   if (hole) return `우리 단장: "그러면 ${hole} 자리에 쓸 선수가 모자랍니다."`;

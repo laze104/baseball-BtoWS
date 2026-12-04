@@ -26,7 +26,7 @@ function rollStats(type, styleName) {
 
   // 타고난 재능: 선수마다 총합이 START_TOTAL ± 30 사이에서 달라짐
   let total = START_TOTAL + randomInt(-30, 30);
-  if (type === "twoway") total = Math.round(total * 1.6); // 이도류: 14개 능력치라 총량을 조금 더 줌
+  if (type === "twoway") total = Math.round(total * 1.9); // 이도류: 14개 능력치라 총량을 더 줌 (v1.14 1.6 → 1.9)
 
   const weights = keys.map((key) => bonus[key] || 1);
   const weightSum = weights.reduce((sum, w) => sum + w, 0);

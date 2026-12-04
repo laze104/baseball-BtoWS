@@ -95,6 +95,111 @@ function mgrPayFit(mgr, team, pay) {
   }
 }
 
+// ---------------------------------------------
+// 단장이 샐러리캡 지키기 (v1.14 헌영 요청): 내 구단은 예산과 그 시즌 캡 중 작은 쪽까지만 씀
+// 캡 도전 시나리오(challenge.js cap)는 캡 맞추는 게 감독 숙제라 예산만 봄
+// ---------------------------------------------
+const mgrCapChal = (mgr) => mgrChalOn(mgr) && mgr.chal.key === "cap";
+function mgrSpendTop(mgr, team) {
+  if (team.name !== mgr.team || mgrCapChal(mgr)) return team.budget;
+  return Math.min(team.budget, mgrCap(mgrCapYear(mgr)));
+}
+// 연봉 add 가 늘어도 되는지. 막으면 단장 말, 괜찮으면 ""
+function mgrSpendNo(mgr, team, add, who = "단장") {
+  const after = mgrPayroll(team) + add;
+  if (add <= 0 || after <= mgrSpendTop(mgr, team)) return "";
+  if (after <= team.budget) return `${who}: "연봉이 ${fmtMoney(add)} 늘면 샐러리캡을 넘습니다. 제재금 물면서까지는 안 됩니다."`;
+  return `${who}: "예산이 안 됩니다. 연봉이 ${fmtMoney(add)} 늘면 구단 한도를 넘어요."`;
+}
+// 모기업이 예산을 늘려 줄 수 있는 끝 (캡을 못 넘으니 캡까지. 캡 도전 중엔 110%)
+const mgrBudgetTop = (mgr) => mgrCap(mgrCapYear(mgr)) * (mgrCapChal(mgr) ? 1.1 : 1);
+
+// 겨울 끝 (mgrEndOffseason, 해 넘기기 전): 내년 캡을 넘으면 단장이 연봉 정리
+// 주축(가치 상위 core명)·프랜차이즈·주장·올해 신인은 안 건드림. 넘친 만큼 덜어 낼 수 있는 선수 중 제일 덜 아까운 선수부터
+//   1) 트레이드: 받는 구단은 예산·캡 여유 있는 곳, 돌려받는 건 싼 유망주 하나 (없으면 현금 트레이드)
+//   2) 그래도 안 되면 연봉 절반 보조 얹어서 트레이드 (보조한 돈은 우리 장부 team.adj)
+//   3) 다년계약 아닌 선수는 재계약 포기 (보류선수 명단 제외 → 웨이버, 비시즌이라 남는 연봉 없음)
+const MGR_GM_CAP = { tries: 6, core: 6, back: 0.25, min: 10000, look: 8, ret: 0.5 };
+function mgrGmCapDeal(mgr, my, p, cap, ret) {
+  const kept = Math.round(p.sal * ret);
+  for (const to of shuffle(mgrTeams(mgr))) {
+    if (to === my || (to.gm === "rebuild" && p.age >= 32)) continue;
+    const backs = to.players.filter(
+      (q) =>
+        mgrTradable(q) &&
+        q.age <= 26 &&
+        q.rk !== mgr.year &&
+        q.sal <= Math.max(MGR_RULES.minSalary * 2, p.sal * MGR_GM_CAP.back) &&
+        mgrValue(q) <= mgrValue(p) * 0.8,
+    );
+    const back = backs.length ? mgrBest(backs, mgrValue) : null;
+    const add = p.sal - kept - (back ? back.sal : 0);
+    if (mgrPayroll(to) + add > Math.min(to.budget, cap) || mgrTradeHole(to, back ? [back] : [], [p])) continue;
+    mgrMovePlayers(mgr, my, to, [p]);
+    if (back) mgrMovePlayers(mgr, to, my, [back]);
+    if (kept) {
+      my.adj = (my.adj || 0) + kept;
+      to.adj = (to.adj || 0) - kept;
+    }
+    mgrCoachLineup(to);
+    mgrTradeLog(mgr, my, [p.name], to, back ? [back.name] : ["현금"]);
+    const how = `${back ? `${back.name} (${back.pos}, 만 ${back.age}세) 받음` : "현금 트레이드"}${kept ? `, 연봉 ${fmtMoney(kept)} 보조` : ""}`;
+    return `💼 단장 샐러리캡 정리: ${p.name} (${p.pos}, 연봉 ${fmtMoney(p.sal)}) → ${mgrShort(to.name)}, ${how}`;
+  }
+  return "";
+}
+function mgrGmCapFit(mgr) {
+  const my = mgrMy(mgr);
+  if (!my || mgrCapChal(mgr)) return [];
+  const cap = mgrCap(mgr.year + 1);
+  if (mgrPayroll(my) <= cap) return [];
+  const news = [];
+  const keep = new Set(
+    my.players
+      .filter((p) => !p.frn)
+      .sort((a, b) => mgrValue(b) - mgrValue(a))
+      .slice(0, MGR_GM_CAP.core),
+  );
+  keep.add(mgrFranchise(my));
+  keep.add(mgrCaptain(my));
+  for (let k = 0; k < MGR_GM_CAP.tries; k++) {
+    const over = mgrPayroll(my) - cap;
+    if (over <= 0) break;
+    const cands = my.players.filter((p) => mgrTradable(p) && !keep.has(p) && p.sal >= MGR_GM_CAP.min && p.rk !== mgr.year);
+    const enough = cands.filter((p) => p.sal * (1 - MGR_GM_CAP.back) >= over);
+    const order = (
+      enough.length
+        ? enough.sort((a, b) => mgrValue(a) - mgrValue(b))
+        : cands.sort((a, b) => b.sal / Math.max(1, mgrValue(b)) - a.sal / Math.max(1, mgrValue(a)))
+    ).slice(0, MGR_GM_CAP.look);
+    let line = "";
+    for (const ret of [0, MGR_GM_CAP.ret]) {
+      for (const p of order) if (!line && !mgrTradeHole(my, [p], [])) line = mgrGmCapDeal(mgr, my, p, cap, ret);
+      if (line) break;
+    }
+    if (!line) {
+      const p = order.find((q) => !(q.fa && q.yrs > 0) && !mgrTradeHole(my, [q], []));
+      if (p) {
+        mgrWaive(mgr, my, p); // waiver.js
+        line = `💼 단장 샐러리캡 정리: ${p.name} (${p.pos}, 연봉 ${fmtMoney(p.sal)}) 재계약 포기, 웨이버 공시`;
+      }
+    }
+    if (!line) break;
+    news.push(line);
+  }
+  const left = mgrPayroll(my) - cap;
+  if (news.length || left > 0) {
+    const tail = left > 0 ? `그래도 ${fmtMoney(left)} 넘어요. 시즌 끝까지 못 줄이면 제재금을 물어요.` : `이제 ${mgr.year + 1} 샐러리캡 안이에요.`;
+    if (left > 0) news.push(`💼 단장: "더 내보낼 만한 선수가 없습니다." ${tail}`);
+    mgrMail(mgr, "[단장실] 샐러리캡 맞추기", `${news.join("\n")}${left > 0 ? "" : `\n${tail}`}`, "front");
+  }
+  if (news.length) {
+    if (mgr.auto) mgrAutoRoster(mgr, my);
+    mgrFixLineup(my);
+  }
+  return news;
+}
+
 // 다른 구단 비FA 다년계약 (겨울 끝, mgrEndOffseason). 예산이 남는 구단은 FA 앞둔 주축을 미리 묶음 (실제로 노시환 11년 307억 같은 계약)
 // 하한액에 못 미치는 구단은 기준을 낮춰서라도 채움
 function mgrAiExtend(mgr) {

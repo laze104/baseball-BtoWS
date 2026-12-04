@@ -20,7 +20,7 @@ function mgrClubHtml(mgr, my) {
   const fr = mgrFranchise(my);
   const frn = mgrFrnTotal(my);
   html += `<h3>💼 KBO 규정</h3><ul class="mgr-list">
-    <li>${cy} 샐러리캡 ${fmtMoney(cap)} · 우리 ${fmtMoney(pay)} → ${pay > cap ? `<b class="mgr-over">${fmtMoney(pay - cap)} 초과</b>` : `여유 ${fmtMoney(cap - pay)}`}${my.capN ? ` <small>(작년까지 ${my.capN}회 연속 초과)</small>` : ""}<br><small>외국인 빼고 연봉 상위 40명 합계 (다년계약은 계약금 포함 연평균). 시즌이 끝날 때 넘어 있으면 초과분의 30% 제재금, 2회 연속 50%, 3회 연속부터 100%에 신인 드래프트 1라운드 9단계 하락. 상한은 해마다 5%씩 올라요.</small></li>
+    <li>${cy} 샐러리캡 ${fmtMoney(cap)} · 우리 ${fmtMoney(pay)} → ${pay > cap ? `<b class="mgr-over">${fmtMoney(pay - cap)} 초과</b>` : `여유 ${fmtMoney(cap - pay)}`}${my.capN ? ` <small>(작년까지 ${my.capN}회 연속 초과)</small>` : ""}<br><small>외국인 빼고 연봉 상위 40명 합계 (다년계약은 계약금 포함 연평균). 시즌이 끝날 때 넘어 있으면 초과분의 30% 제재금, 2회 연속 50%, 3회 연속부터 100%에 신인 드래프트 1라운드 9단계 하락. 상한은 해마다 5%씩 올라요.<br>단장이 캡 안에서만 돈을 써요 (FA·트레이드·웨이버). 겨울이 끝날 때 넘어 있으면 단장이 연봉 정리 트레이드를 해요${mgrCapChal(mgr) ? " (캡 도전 중엔 감독 몫)" : ""}.</small></li>
     <li>하한액 ${floor ? `${fmtMoney(floor)}${pay < floor ? ` <b class="mgr-over">${fmtMoney(floor - pay)} 모자람</b>` : " 넘김"}${my.floorN ? ` <small>(${my.floorN}회 연속 미달)</small>` : ""}` : "2027년부터 60.7억"}<br><small>못 채우면 모자란 만큼 30%·50%·100%를 유소년 발전기금으로 내요.</small></li>
     <li>프랜차이즈 예외 ${fr ? `<b>${fr.name}</b> (이 구단 ${fr.tY}시즌째, 연봉 ${fmtMoney(fr.sal)} 중 절반만 셈)` : "대상 없음"}<br><small>한 구단에서 ${MGR_FRANCHISE_YRS}시즌 넘게 뛴 선수 1명은 연봉을 절반만 캡에 넣어요. 대상자 중 제일 비싼 선수가 자동으로 지정돼요.</small></li>
     <li>외국인 선수 연봉 합계 ${fmtMoney(frn)} / ${fmtMoney(MGR_FRN_CAP.total)} <small>(400만 달러)</small><br><small>새로 데려오는 외국인은 첫해 100만 달러까지, 시즌 중에 오면 남은 달만큼만. 아시아쿼터는 20만 달러.</small></li>
