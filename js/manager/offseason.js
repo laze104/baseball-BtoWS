@@ -90,16 +90,19 @@ function mgrStartOffseason(mgr) {
   const retired = [];
   const due = [];
   for (const team of mgrTeams(mgr)) {
-    team.adj = mgrCapFine(mgr, team); // salary.js: 샐러리캡 초과 제재금 (없으면 0). 지난 시즌 트레이드 현금·연봉 보조 정산 끝
+    team.adj = mgrCapFine(mgr, team); // salary.js: 샐러리캡 초과·하한 미달 제재금 (없으면 0). 지난 시즌 트레이드 현금·연봉 보조 정산 끝
     if (team.feeBack) {
       team.budget -= team.feeBack; // 작년 포스팅 이적료 다 씀 (abroad.js)
       team.feeBack = 0;
     }
+    mgrBudgetYear(mgr, team); // salary.js: 내년 캡 인상만큼 예산도
     const mine = team === my;
     const bonus = mine ? (S.camp === "youth" ? 1 : 0) + (mgr.traits.youth || 0) * 0.3 : 0;
     for (const p of [...team.players]) {
+      mgrTenure(team, p);
+      p.tY++; // 이 구단에서 한 시즌 더 (프랜차이즈 예외, salary.js)
       mgrArchive(p, team, mgr.year);
-      if (p.line && (p.bat ? p.line.PA >= 100 : p.line.outs >= 90)) p.svc++;
+      if (mgrRegFull(mgr, p)) p.svc++; // winter.js: 1군 등록 145일
       mgrAgeUp(p, bonus);
       p.inj = 0;
       p.il = false;
@@ -130,7 +133,8 @@ function mgrStartOffseason(mgr) {
       else if (mine) {
         p.faDue = true;
         due.push(p.name);
-      } else if (Math.random() < 0.6) mgrSignFA(p);
+      } else if (Math.random() < 0.6 && mgrPayroll(team) - p.sal + mgrAskSalary(p) <= team.budget)
+        mgrSignFA(p); // 예산 넘으면 시장으로
       else {
         out();
         mgr.fa.push({ p, from: team.name });
@@ -142,7 +146,7 @@ function mgrStartOffseason(mgr) {
     }
   }
   // 코치진 (coach.js), 해외 진출·복귀 (abroad.js), 육성선수 정식 계약 (salary.js)
-  const extra = [...mgrCoachWinter(mgr), ...mgrAbroadWinter(mgr), ...mgrYsWinter(mgr)];
+  const extra = [...mgrCoachWinter(mgr), ...mgrAbroadWinter(mgr), ...mgrYsWinter(mgr), ...mgrFutWinter(mgr)]; // futures.js: 울산·상무 명단
   mgr.fa.sort((a, b) => mgrOvr(b.p) - mgrOvr(a.p));
   const lines = [
     `🧳 FA 시장에 ${mgr.fa.length}명이 나왔어요.${mgr.fa.length ? ` 최대어는 ${mgr.fa[0].p.name} (${mgr.fa[0].p.pos}, ${mgrShort(mgr.fa[0].from)}).` : ""}`,
@@ -151,6 +155,7 @@ function mgrStartOffseason(mgr) {
   lines.push(...extra);
   if (my && my.capFine)
     lines.push(`⚠️ 샐러리캡 초과 ${my.capN}회: 제재금 ${fmtMoney(my.capFine)}${my.draftPen === mgr.year ? ", 신인 드래프트 1라운드 9단계 하락" : ""}`);
+  if (my && my.floorFine) lines.push(`⚠️ 샐러리캡 하한 미달 ${my.floorN}회: 유소년 발전기금 ${fmtMoney(my.floorFine)}`);
   if (due.length) lines.push(`📝 우리 팀 FA 자격 선수: ${due.join(", ")}. 잡고 싶으면 프런트 탭에서 잔류를 요청해 주세요.`);
   if (my) {
     mgrFixLineup(my);
@@ -159,6 +164,8 @@ function mgrStartOffseason(mgr) {
     if (go.length) lines.push(`🪖 만 ${MGR_DEV.enlistAge}세 미필: ${go.join(", ")}. 겨울이 끝나면 현역으로 입대해요.`);
     const last = my.players.filter((p) => !p.frn && !p.mil && p.age === MGR_DEV.milAge[1]).map((p) => p.name);
     if (last.length) lines.push(`🎖️ 상무 지원 마지막 기회: ${last.join(", ")} (육성 탭)`);
+    const plan = mgrSangmuPlan(mgr).map((p) => p.name);
+    if (plan.length) lines.push(`🎖️ 겨울이 끝나면 코치진이 상무에 지원시킬 선수: ${plan.join(", ")}. 보내기 싫으면 육성 탭에서 🔒 잠가 주세요.`);
   }
   mgrArmyWinter(mgr); // develop.js: 군 복무 중인 선수도 한 살 더
   for (let i = 0; i < 3; i++) mgrAiTrade(mgr, 0.5); // trade.js: 다른 구단끼리 트레이드
@@ -226,6 +233,7 @@ function mgrOffseasonAsks(mgr) {
       {},
     );
   }
+  mgrFinCampAsk(mgr); // winter.js: 마무리 캠프
   mgrNegoAsk(mgr); // salary.js: 연봉 협상
   if (Math.random() < 0.4) mgrTradeOffer(mgr, null);
 }
@@ -337,7 +345,7 @@ function mgrRequestFunds(mgr) {
   const my = mgrMy(mgr);
   O.req--;
   O.fund = true;
-  const top = MGR_RULES.cap * 1.1;
+  const top = mgrCap(mgrCapYear(mgr)) * 1.1;
   if (my.budget >= top) return { ok: false, text: '단장: "이미 샐러리캡 끝까지 쓰고 있습니다. 더 쓰면 제재금을 물어요."' };
   const rank = mgr.season.final ? mgr.season.final.indexOf(my.name) + 1 : 5;
   const chance = 0.2 + mgr.trust / 200 + (my.gm === "win" ? 0.2 : my.gm === "rebuild" ? -0.15 : 0) + (mgr.fans >= 70 ? 0.1 : 0) + (rank <= 3 ? 0.1 : 0);
@@ -557,7 +565,7 @@ function mgrTrim(mgr, team) {
     const pool = team.players.filter((p) => !p.frn && !p.faDue && p.rk !== mgr.year && p.d2 !== mgr.year && count(p.pos) > MGR_MIN_POS[p.pos]);
     if (!pool.length) break;
     const out = mgrBest(pool, (p) => -keep(p));
-    team.players.splice(team.players.indexOf(out), 1);
+    mgrWaive(mgr, team, out); // waiver.js: 웨이버 공시 → 다음 달 시작 때 결과
     cut.push(out.name);
   }
   while (team.players.length < MGR_RULES.squad) fill(mgrBest(Object.keys(MGR_SQUAD_SHAPE), (pos) => mgrShort1(team, pos)));
@@ -572,7 +580,8 @@ function mgrEndOffseason(mgr) {
   const O = S.off;
   const my = mgrMy(mgr);
   const teams = mgrTeams(mgr);
-  const news = []; // 새 시즌 보고서에 붙일 겨울 소식 (내 구단 것만)
+  const news = mgrWaiverRun(mgr); // 새 시즌 보고서에 붙일 겨울 소식 (내 구단 것만). 웨이버 결과 먼저 (waiver.js)
+  news.push(...mgrWinterTrain(mgr)); // winter.js: 교육리그, 마무리 캠프
 
   // 안 잡은 내부 FA: 단장이 알아서 잡거나 시장으로
   if (my) {
@@ -634,7 +643,7 @@ function mgrEndOffseason(mgr) {
   // 선수단 정리, 다른 구단 감독 교체
   for (const team of teams) {
     const cut = mgrTrim(mgr, team);
-    if (team === my && cut.length) news.push(`✂️ 방출: ${cut.join(", ")}`);
+    if (team === my && cut.length) news.push(`✂️ 웨이버 공시 (정원 정리): ${cut.join(", ")}. 개막 전에 다른 구단이 데려갈 수도 있어요.`);
     for (const p of team.players) {
       p.slumpAsk = p.upAsk = false;
       p.cmp = p.useAsk = undefined;
@@ -650,6 +659,7 @@ function mgrEndOffseason(mgr) {
     }
   }
 
+  mgrAiExtend(mgr); // salary.js: 다른 구단 비FA 다년계약
   mgr.year++;
   mgr.age++;
   if (mgr.age >= MGR_RULES.retireAge) {

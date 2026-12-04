@@ -255,7 +255,7 @@ function pressVals(player, report, extra) {
   let manager = "감독님";
   try {
     manager = managerTitle(player);
-  } catch (e) {
+  } catch {
     /* 감독 정보 없으면 빈칸 */
   }
   return { name: player.name, team: player.team, award: award || "", from: (report && report.tradedFrom) || "", nem: nem ? nem.name : "", manager, ...extra };

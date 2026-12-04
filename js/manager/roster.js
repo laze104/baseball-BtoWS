@@ -62,11 +62,12 @@ function mgrMakeStats(bat, pos, target) {
 function mgrSalary(p) {
   const ovr = mgrOvr(p);
   let sal = 3300 + Math.pow(Math.max(0, ovr - 48), 2.6) * 36;
+  // 실제 KBO 시세 기준: FA는 주전급이면 연 8억~28억 (계약금 포함 연평균), 서비스타임 짧은 선수는 잘해도 5억 안팎
   if (p.frn)
     sal = mgrFrnSalary(p, sal); // salary.js: 신규 100만 달러·재계약 상한, 아시아쿼터 20만 달러
-  else if (p.fa) sal *= 1.6;
-  else if (p.svc < 4) sal *= 0.35;
-  else if (p.svc < MGR_RULES.faYears) sal *= 0.7;
+  else if (p.fa) sal = Math.min(300000, Math.max(sal * 1.6, ovr >= 55 ? 50000 + (ovr - 55) * 12000 : 0));
+  else if (p.svc < 4) sal = Math.min(50000, sal * 0.35);
+  else if (p.svc < MGR_RULES.faYears) sal = Math.min(120000, sal * 0.9);
   return Math.max(MGR_RULES.minSalary, Math.round(sal / 100) * 100);
 }
 
@@ -135,7 +136,7 @@ function mgrMakeTeam(mgr, name, tier) {
     mgrName: boss.name,
     mgrStyle: boss.style,
     gm: "contend",
-    budget: Math.round(MGR_RULES.cap * info.money),
+    budget: Math.round(mgrCap(mgr.year) * info.money),
     tact: { steal: boss.style === "run" ? 2 : 1, bunt: boss.style === "run" ? 2 : 1, hook: boss.style === "pitch" ? 2 : 1 },
   };
   const g = (mean, sd) => mean + gauss() * sd;
@@ -173,6 +174,7 @@ function mgrMakeTeam(mgr, name, tier) {
   // 2군 하위권 일부는 육성선수 (salary.js)
   for (const p of team.players) if (p.lv === 2 && mgrOvr(p) < 47 && p.age <= 23 && Math.random() < 0.4) p.ys = 1;
   mgrRealFill(mgr, team);
+  mgrPayFit(mgr, team, info.pay); // salary.js: 실제 연봉 총액 수준으로
   mgrCoachInit(mgr, team); // coach.js
   mgrCoachLineup(team);
   return team;
@@ -193,8 +195,28 @@ function mgrRealFill(mgr, team) {
     const p = mgrNewPlayer(mgr, { pos, ovr: r.ovr, age: mgr.year - r.born, lv: r.ys ? 2 : old.lv, frn: r.frn, name: r.name });
     p.real = 1;
     if (r.ys) p.ys = 1;
+    mgrRealDeal(mgr, p);
     team.players[team.players.indexOf(old)] = p;
   }
+}
+
+// 실제 다년 계약 (real-players.js REAL_DEALS): 연봉 = 총액 연평균, 남은 해, 프랜차이즈 연차
+let mgrDealMap = null;
+function mgrRealDeal(mgr, p) {
+  if (!mgrDealMap) {
+    mgrDealMap = {};
+    for (const x of REAL_DEALS.split(";")) {
+      const [name, total, yrs, end, f] = x.split("/");
+      mgrDealMap[name] = { total: +total, yrs: +yrs, end: +end, f: f === "f" };
+    }
+  }
+  const d = mgrDealMap[p.name];
+  if (!d || d.end < mgr.year || d.end - d.yrs + 1 > mgr.year + 1) return;
+  p.sal = Math.round((d.total * 10000) / d.yrs / 100) * 100;
+  p.rd = 1; // 실제 계약 (새 리그 연봉 맞출 때 안 건드림)
+  p.fa = true;
+  p.yrs = d.end - mgr.year + 1;
+  p.tY0 = d.f ? Math.max(MGR_FRANCHISE_YRS, p.svc) : Math.max(0, mgr.year - (d.end - d.yrs + 1));
 }
 
 // ---------------------------------------------
@@ -215,7 +237,9 @@ function mgrPromote(mgr, team, id) {
   const p = mgrFind(team, id);
   if (!p || p.lv === 1) return "이미 1군이에요.";
   if (p.il || p.inj >= 1) return "부상 중이라 등록할 수 없어요.";
-  if (p.down === mgr.season.mi && mgr.phase === "season") return "말소한 달에는 다시 등록할 수 없어요. (말소 후 10일 규정)";
+  if (p.ban) return `출장정지 중이에요. ${p.ban}달 더 쉬어야 해요.`;
+  if (p.down === mgr.season.mi && mgr.phase === "season")
+    return "1군에서 말소되면 10일이 지나야 다시 등록할 수 있어요. 게임은 한 달씩 진행되니 다음 달부터 올릴 수 있어요. (부상자 명단은 예외)";
   if (p.ys && !mgrYsOpen(mgr)) return "육성선수는 5월 1일부터 정식 선수로 바꿔 1군에 올릴 수 있어요.";
   if (mgrActive(team).length >= mgrActiveLimit(mgr)) return `1군 엔트리 ${mgrActiveLimit(mgr)}명이 꽉 찼어요. 먼저 한 명을 말소해 주세요.`;
   if (p.ys) mgrYsConvert(mgr, team, p);
@@ -226,8 +250,20 @@ function mgrPromote(mgr, team, id) {
 function mgrDemote(mgr, team, id) {
   const p = mgrFind(team, id);
   if (!p || p.lv === 2) return "이미 2군이에요.";
+  const risk = mgrRegRisk(mgr, p); // winter.js: FA 직전 선수 등록일수
   p.lv = 2;
   p.down = mgr.season.mi;
+  if (risk) {
+    p.mood = mgrClampStat(p.mood - 10); // FA가 1년 밀리게 됨
+    p.regHurt = mgr.year;
+  }
+  // 시즌 중 부진해서 내려가면 조정 기간 (퓨처스에서 감 잡으면 풀림, futures.js). 본인은 좀 서운함
+  const l = p.line;
+  const cold = (p.form || 0) <= -2 || (l && (p.bat ? l.PA >= 30 && l.OPS < 0.62 : l.outs >= 30 && l.ERA >= 6));
+  if (mgr.phase === "season" && cold && !p.adj) {
+    p.adj = 1;
+    p.mood = mgrClampStat(p.mood - 3);
+  }
   return "";
 }
 
@@ -242,7 +278,9 @@ function mgrAutoRoster(mgr, team) {
     if (act.length >= limit) break;
     const pits = act.filter((p) => !p.bat).length;
     const wantBat = pits >= needPit;
-    const pool = team.players.filter((p) => p.lv === 2 && !p.il && !(p.inj >= 1) && p.down !== mgr.season.mi && (!p.ys || mgrYsOpen(mgr)));
+    const pool = team.players.filter(
+      (p) => p.lv === 2 && !p.il && !p.ban && !(p.inj >= 1) && !p.rehab && p.down !== mgr.season.mi && (!p.ys || mgrYsOpen(mgr)),
+    );
     if (!pool.length) break;
     // 포수가 2명 안 되면 포수부터
     const noCatcher = act.filter((p) => p.pos === "포수").length < 2;
@@ -659,12 +697,13 @@ function mgrCard(mgr, p, own) {
 
 // 연봉 상위 40명 합계 (샐러리캡 계산용)
 function mgrPayroll(team) {
-  // adj: 트레이드 현금·연봉 보조 (비시즌이 열리면 0으로)
+  // adj: 트레이드 현금·연봉 보조 (비시즌이 열리면 0으로). 프랜차이즈 예외 선수는 절반만 (salary.js)
+  const fr = mgrFranchise(team);
   return (
     (team.adj || 0) +
     team.players
       .filter((p) => !p.frn)
-      .map((p) => p.sal)
+      .map((p) => (p === fr ? Math.round(p.sal / 2) : p.sal))
       .sort((a, b) => b - a)
       .slice(0, 40)
       .reduce((s, v) => s + v, 0)

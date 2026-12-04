@@ -188,6 +188,13 @@ function mgrIntlResult(squad, key) {
 function mgrIntlStart(mgr, when) {
   const key = mgrIntlKey(mgr, when);
   if (!key) return;
+  if (mgrNatHook(mgr, key, when)) return; // team-korea.js: 국가대표 감독 제의·소집
+  mgrIntlClub(mgr, key);
+}
+
+// 대표팀 감독이 아닐 때: 우리 선수가 뽑혔으면 차출 질문, 아니면 결과만
+function mgrIntlClub(mgr, key) {
+  const when = { wbc: "camp", oly: "break", p12: "off" }[key];
   const squad = mgrIntlSquad(mgr, key);
   const mine = squad.filter((x) => x.t && x.t.name === mgr.team);
   if (!mine.length) {
@@ -209,9 +216,10 @@ function mgrIntlStart(mgr, when) {
 }
 
 // 결과 처리: 피로·부상 위험, 기분, 병역 혜택, 신문
-function mgrIntlFinish(mgr, key, squad) {
+// r: 대표팀 감독으로 치른 결과 (team-korea.js). 없으면 굴려서 정함
+function mgrIntlFinish(mgr, key, squad, r0) {
   const ev = MGR_INTL[key];
-  const r = mgrIntlResult(squad, key);
+  const r = r0 || mgrIntlResult(squad, key);
   const my = mgrMy(mgr);
   const mine = squad.filter((x) => x.t && x.t === my).map((x) => x.p);
   const freed = [];

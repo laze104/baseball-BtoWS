@@ -1,30 +1,128 @@
 // =============================================
 // salary.js : 연봉 규정 (샐러리캡 제재, 외국인 몸값 상한, 비시즌 연봉 협상, 육성선수)
-// 실제 KBO 규정 기준
-//   샐러리캡 초과: 1회 초과분 50% 제재금 / 2회 연속 100% + 다음 드래프트 1라운드 9순위 하락 / 3회 연속부터 150% + 9순위 하락
+// 실제 KBO 규정 기준 (2025년 9월 이사회 개정)
+//   샐러리캡(상한): 2025 137.1억 → 2026 143.97억 → 2027 151.17억 → 2028 158.73억 (해마다 5%). 그 뒤는 게임에서 5%씩 계속 올림
+//   계산: 외국인 빼고 연봉 상위 40명 합계 (FA·다년계약은 계약금 포함 연평균)
+//   초과 제재: 1회 초과분 30% / 2회 연속 50% / 3회 연속부터 100% + 다음 드래프트 1라운드 9순위 하락
+//   하한액: 2027년부터 60.65억 (해마다 5%). 못 채우면 모자란 만큼 30% / 50% / 100% 유소년 발전기금
+//   프랜차이즈 예외: 한 구단에서 7시즌 넘게 뛴 선수 1명은 연봉을 50%만 셈 (NBA 래리 버드 예외 본뜸)
 //   외국인: 신규 계약 100만 달러 상한, 3명 합계 400만 달러 상한
 //   육성선수: 정식 선수 등록은 5월 1일부터
 // =============================================
 
-const MGR_CAP_PEN = [0.5, 1, 1.5];
+const MGR_CAP_PEN = [0.3, 0.5, 1];
+const MGR_FLOOR_PEN = [0.3, 0.5, 1];
+const MGR_CAP_Y = { 2025: 1371165, 2026: 1439723, 2027: 1511709, 2028: 1587294 }; // 만원
+const MGR_FLOOR0 = { y: 2027, v: 606538 };
+const MGR_FRANCHISE_YRS = 7;
+
+// 그해 샐러리캡 상한·하한
+function mgrCap(y) {
+  if (MGR_CAP_Y[y]) return MGR_CAP_Y[y];
+  if (y < 2025) return MGR_CAP_Y[2025];
+  return Math.round(MGR_CAP_Y[2028] * Math.pow(1.05, y - 2028));
+}
+const mgrFloor = (y) => (y < MGR_FLOOR0.y ? 0 : Math.round(MGR_FLOOR0.v * Math.pow(1.05, y - MGR_FLOOR0.y)));
+// 지금 계약에 걸리는 시즌: 비시즌·결산 중엔 내년
+const mgrCapYear = (mgr) => (["review", "offseason"].includes(mgr.phase) ? mgr.year + 1 : mgr.year);
+
+// 이 구단에서 뛴 시즌 수. 구단이 바뀌면 0부터 (트레이드·FA·웨이버 어디서 옮기든 여기서 알아챔)
+function mgrTenure(team, p) {
+  if (p.club !== team.name) {
+    p.tY = p.club === undefined ? (p.tY0 !== undefined ? p.tY0 : p.fa ? Math.min(p.svc, (p.id * 7) % 6) : p.svc) : 0; // 처음 보는 선수: 신인 때부터면 서비스타임만큼
+    p.club = team.name;
+  }
+  return p.tY;
+}
+// 프랜차이즈 예외 선수 (구단이 제일 비싼 대상자를 지정)
+function mgrFranchise(team) {
+  const c = team.players.filter((p) => !p.frn && mgrTenure(team, p) >= MGR_FRANCHISE_YRS);
+  return c.length ? mgrBest(c, (p) => p.sal) : null;
+}
 const MGR_FRN_CAP = { fresh: 140000, one: 252000, total: 560000 }; // 만원 (1달러 1,400원: 100만·180만·400만 달러)
 
 // 시즌이 끝난 연봉으로 샐러리캡 확인 (mgrStartOffseason, 정산 전). 제재금을 돌려줌 → 내년 장부(team.adj)에 얹힘
 function mgrCapFine(mgr, team) {
-  const over = mgrPayroll(team) - MGR_RULES.cap;
+  const pay = mgrPayroll(team);
+  const over = pay - mgrCap(mgr.year);
+  const short = mgrFloor(mgr.year) - pay;
+  const kind = team.name === mgr.team ? "front" : "news";
+  team.floorFine = 0;
+  if (short > 0) {
+    team.floorN = (team.floorN || 0) + 1;
+    const n = team.floorN;
+    team.floorFine = Math.round(short * MGR_FLOOR_PEN[Math.min(n, 3) - 1]);
+    mgrMail(
+      mgr,
+      `[KBO] ${mgrShort(team.name)} 샐러리캡 하한 미달`,
+      `${mgr.year} 시즌 연봉 상위 40명 합계가 하한액보다 ${fmtMoney(short)} 모자라요 (${n}회 연속). 유소년 발전기금 ${fmtMoney(team.floorFine)}을 내요.`,
+      kind,
+    );
+  } else team.floorN = 0;
   if (over <= 0) {
     team.capN = 0;
     team.capFine = 0;
-    return 0;
+    team.draftPen = 0;
+    return team.floorFine;
   }
   team.capN = (team.capN || 0) + 1;
   const n = team.capN;
   const fine = Math.round(over * MGR_CAP_PEN[Math.min(n, 3) - 1]);
   team.capFine = fine;
-  team.draftPen = n >= 2 ? mgr.year : 0;
-  const text = `${mgr.year} 시즌 연봉 상위 40명 합계가 샐러리캡을 ${fmtMoney(over)} 넘었어요 (${n}회 연속). 제재금 ${fmtMoney(fine)}${n >= 2 ? ", 이번 신인 드래프트 1라운드 지명 순서 9단계 하락" : ""}.`;
-  mgrMail(mgr, `[KBO] ${mgrShort(team.name)} 샐러리캡 초과 제재`, text, team.name === mgr.team ? "front" : "news");
-  return fine;
+  team.draftPen = n >= 3 ? mgr.year : 0;
+  const text = `${mgr.year} 시즌 연봉 상위 40명 합계가 샐러리캡을 ${fmtMoney(over)} 넘었어요 (${n}회 연속). 제재금 ${fmtMoney(fine)}${n >= 3 ? ", 이번 신인 드래프트 1라운드 지명 순서 9단계 하락" : n === 2 ? ". 내년에도 넘으면 드래프트 지명 순서까지 밀려요" : ""}.`;
+  mgrMail(mgr, `[KBO] ${mgrShort(team.name)} 샐러리캡 초과 제재`, text, kind);
+  return fine + team.floorFine;
+}
+
+// 해가 바뀔 때 예산을 캡 인상만큼 올리고, 하한액은 꼭 넘게 (모기업도 제재금은 싫어함)
+function mgrBudgetYear(mgr, team) {
+  const y = mgr.year;
+  team.budget = Math.round(team.budget * (mgrCap(y + 1) / mgrCap(y)));
+  team.budget = Math.max(team.budget, Math.round(mgrFloor(y + 1) * 1.15));
+}
+// 새 리그: 실제 계약(REAL_DEALS) 말고 나머지 연봉을 같은 비율로 늘리거나 줄여서 상위 40명 합계를 실제 수준(캡 × pay)에 맞춤
+function mgrPayFit(mgr, team, pay) {
+  if (!pay) return;
+  const target = mgrCap(mgr.year) * pay;
+  const free = (p) => !p.frn && !p.rd;
+  for (let i = 0; i < 3; i++) {
+    const now = mgrPayroll(team);
+    const fixed = team.players.filter((p) => !p.frn && !free(p)).reduce((s, p) => s + p.sal, 0);
+    const k = clamp((target - fixed) / Math.max(1, now - fixed), 0.3, 2.5);
+    if (Math.abs(k - 1) < 0.01) break;
+    for (const p of team.players) if (free(p) && p.sal > MGR_RULES.minSalary) p.sal = Math.max(MGR_RULES.minSalary, Math.round((p.sal * k) / 100) * 100);
+  }
+}
+
+// 다른 구단 비FA 다년계약 (겨울 끝, mgrEndOffseason). 예산이 남는 구단은 FA 앞둔 주축을 미리 묶음 (실제로 노시환 11년 307억 같은 계약)
+// 하한액에 못 미치는 구단은 기준을 낮춰서라도 채움
+function mgrAiExtend(mgr) {
+  for (const t of mgrTeams(mgr)) {
+    if (t.name === mgr.team) continue;
+    const floor = mgrFloor(mgr.year + 1) * 1.05;
+    for (let k = 0; k < 3; k++) {
+      const room = t.budget - mgrPayroll(t);
+      const under = mgrPayroll(t) < floor;
+      if (!under && (room < 50000 || k >= 2)) break;
+      const pool = t.players.filter((p) => !p.frn && !p.fa && !p.faDue && p.svc >= 4 && p.age <= 31 && mgrOvr(p) >= (under ? 58 : 64));
+      if (!pool.length) break;
+      const p = mgrBest(pool, mgrValue);
+      const ask = Math.round(mgrAskSalary(p) * 0.92);
+      if (!under && ask - p.sal > room) break;
+      p.fa = true;
+      p.yrs = p.age <= 27 ? randomInt(5, 7) : randomInt(4, 5);
+      p.sal = Math.round(ask / 100) * 100;
+      p.ext = mgr.year; // 비FA 다년계약 (FA 자격 생겨도 계약 끝날 때까지 안 나옴)
+      if (p.sal >= 100000)
+        mgrMail(
+          mgr,
+          `${mgrShort(t.name)}, ${p.name} 비FA 다년계약`,
+          `${mgrJ(t.name, "이")} ${mgrJ(p.name, "와")} ${p.yrs}년 총액 ${fmtMoney(p.sal * p.yrs)}에 비FA 다년계약을 맺었어요.`,
+          "news",
+        );
+    }
+  }
 }
 
 // 드래프트 1라운드 순서: 2회 연속 초과 구단은 9단계 밑으로

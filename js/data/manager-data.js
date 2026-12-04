@@ -14,25 +14,24 @@ const MGR_RULES = {
   draftRounds: 11, // 신인 드래프트 라운드 (실제 11라운드)
   foreign: 3, // 외국인 선수
   asia: 1, // 아시아쿼터
-  cap: 1439723, // 샐러리캡: 연봉 상위 40명 합계 (만원)
   minSalary: 3000, // 최저연봉 (만원)
   faYears: 8, // FA 자격: 1군 8시즌
   faRequests: 3, // 비시즌에 단장한테 할 수 있는 영입·잔류 요청 수
   retireAge: 70, // 감독 정년
 };
 
-// 구단 정보. money: 씀씀이 (샐러리캡 대비 예산), fans: 팬 화력 (클수록 성적 압박 큼)
+// 구단 정보. pay: 새 리그 시작 때 연봉 합계 (샐러리캡 대비, 키움은 2027 하한액 때문에 0.42). money: 씀씀이 (샐러리캡 대비 예산, 2025 실제 상위 40명 합계 소진율 기준: 삼성·LG·SSG 96%, 한화 92%, KIA 90%, 두산·KT 77%, NC 65%, 키움 32%), fans: 팬 화력 (클수록 성적 압박 큼)
 const MGR_TEAMS = {
-  "KIA 타이거즈": { short: "KIA", home: "광주", money: 0.95, fans: 5 },
-  "삼성 라이온즈": { short: "삼성", home: "대구", money: 0.97, fans: 4 },
-  "LG 트윈스": { short: "LG", home: "서울", money: 1.0, fans: 5 },
-  "두산 베어스": { short: "두산", home: "서울", money: 0.9, fans: 4 },
-  "KT 위즈": { short: "KT", home: "수원", money: 0.86, fans: 2 },
-  "SSG 랜더스": { short: "SSG", home: "인천", money: 0.92, fans: 3 },
-  "롯데 자이언츠": { short: "롯데", home: "부산", money: 0.95, fans: 5 },
-  "한화 이글스": { short: "한화", home: "대전", money: 0.96, fans: 5 },
-  "NC 다이노스": { short: "NC", home: "창원", money: 0.82, fans: 2 },
-  "키움 히어로즈": { short: "키움", home: "서울", money: 0.62, fans: 2 },
+  "KIA 타이거즈": { short: "KIA", home: "광주", money: 0.95, pay: 0.9, fans: 5 },
+  "삼성 라이온즈": { short: "삼성", home: "대구", money: 0.99, pay: 0.96, fans: 4 },
+  "LG 트윈스": { short: "LG", home: "서울", money: 1.0, pay: 0.96, fans: 5 },
+  "두산 베어스": { short: "두산", home: "서울", money: 0.85, pay: 0.77, fans: 4 },
+  "KT 위즈": { short: "KT", home: "수원", money: 0.85, pay: 0.77, fans: 2 },
+  "SSG 랜더스": { short: "SSG", home: "인천", money: 0.98, pay: 0.96, fans: 3 },
+  "롯데 자이언츠": { short: "롯데", home: "부산", money: 0.9, pay: 0.82, fans: 5 },
+  "한화 이글스": { short: "한화", home: "대전", money: 0.97, pay: 0.92, fans: 5 },
+  "NC 다이노스": { short: "NC", home: "창원", money: 0.75, pay: 0.65, fans: 2 },
+  "키움 히어로즈": { short: "키움", home: "서울", money: 0.5, pay: 0.42, fans: 2 },
 };
 // 홈구장 특성. hr: 홈런이 나오는 정도, run: 점수가 나는 정도 (1 = 리그 평균). 홈경기는 절반이라 기록엔 반만 반영
 const MGR_PARKS = {

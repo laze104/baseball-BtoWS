@@ -34,6 +34,7 @@ function showManager(mgr) {
   mgrScreen.hidden = false;
   mgrSave(mgrCur);
   renderManager();
+  mgrChalCard(mgrCur);
   return true;
 }
 
@@ -91,10 +92,36 @@ function mgrNoteHtml() {
 // ---------------------------------------------
 // 2. 진행 탭: 결정할 일 → 진행 버튼 → 보고서
 // ---------------------------------------------
+// 진행 탭 맨 위 도전 시나리오 상자
+function mgrChalHtml(mgr) {
+  const c = mgr.chal;
+  if (!c) return "";
+  const C = MGR_CHAL[c.key];
+  const e = c.end;
+  const seasons = c.log
+    .map(
+      (s) => `${s.y} ${s.champ ? "🏆우승" : s.ks ? "준우승" : s.post ? `${s.rank}위·가을야구` : `${s.rank}위`}${c.key === "cap" && s.over ? " 💸캡 초과" : ""}`,
+    )
+    .join(" · ");
+  if (!e)
+    return `<div class="mgr-chal"><b>${C.icon} 도전 「${C.name}」 ${c.log.length + 1}/${C.years}시즌</b><p>목표: ${C.goal}${seasons ? `<br><small>${seasons}</small>` : ""}</p></div>`;
+  return `<div class="mgr-chal done ${e.win ? "win" : "lose"}"><b>${C.icon} 도전 「${C.name}」 ${e.win ? "성공" : "실패"} · <span class="grade">${e.grade}</span> ${e.score}점</b><p>${e.why}${seasons ? `<br><small>${seasons}</small>` : ""}</p><button class="mini secondary" data-act="chalCopy">결과 복사</button></div>`;
+}
+
+MGR_ACTS.chalCopy = (mgr) => {
+  const text = mgrChalShare(mgr);
+  try {
+    navigator.clipboard.writeText(text).catch(() => {});
+    mgrNote = { title: "결과를 복사했어요", text, tone: "" };
+  } catch {
+    mgrNote = { title: "아래 문구를 길게 눌러 복사해 주세요", text, tone: "" };
+  }
+};
+
 MGR_TABS.go = (mgr) => {
-  let html = mgrNoteHtml();
+  let html = mgrNoteHtml() + mgrChalHtml(mgr);
   for (const q of mgr.queue) {
-    html += `<div class="mgr-ask k-${q.key}"><h3>${q.title}</h3><p>${q.text}</p>${q.options
+    html += `<div class="mgr-ask k-${q.key}"><h3>${q.title}</h3>${q.key === "live" ? q.text : q.key === "natPick" ? mgrNatPickHtml(mgr, q) : `<p>${q.text}</p>`}${q.options
       .map(
         (o) => `<button class="choice" data-act="pick" data-q="${q.id}" data-opt="${o.id}">${o.label}${o.detail ? `<small>${o.detail}</small>` : ""}</button>`,
       )
@@ -103,6 +130,8 @@ MGR_TABS.go = (mgr) => {
   if (mgr.phase === "retire") html += `<button data-act="retire" data-sure="1">은퇴하고 기록 남기기</button>`;
   else if (mgr.queue.length) html += `<p class="small">위에 있는 결정을 모두 내리면 다음으로 넘어갈 수 있어요.</p>`;
   else html += `<button id="mgr-next" data-act="next">${mgrNextLabel(mgr)}</button>`;
+  if (["camp", "season", "break"].includes(mgr.phase))
+    html += `<label class="mgr-live-set">⚾ 경기 중 개입 <select data-chg="liveSet"><option value="on"${mgr.liveSet !== "off" ? " selected" : ""}>한 달에 한 경기 직접 작전</option><option value="off"${mgr.liveSet === "off" ? " selected" : ""}>끄기 (결정적 순간만)</option></select></label>`;
 
   const r = mgr.report;
   if (r) {
@@ -138,6 +167,28 @@ function mgrBigNews(mgr, hadTeam, wasPhase) {
   } else if (mgr.phase === "review" && wasPhase !== "review" && mgr.team && mgr.season.champ === mgr.team) {
     showBigMoments([{ kicker: `${mgr.year} 한국시리즈`, title: "우승!", lines: [`${mgr.team}, ${mgr.name} 감독과 함께 정상에 섰어요.`], tone: "gold" }]);
   }
+  mgrChalCard(mgr);
+}
+
+// 도전 시나리오가 방금 끝났으면 결과 카드 (challenge.js). 화면 다시 열 때도 안 본 카드면 띄움
+function mgrChalCard(mgr) {
+  const e = mgr.chal && mgr.chal.end;
+  if (e && !e.shown) {
+    e.shown = true;
+    const C = MGR_CHAL[mgr.chal.key];
+    showBigMoments([
+      {
+        kicker: `도전 시나리오 「${C.name}」`,
+        title: `${e.win ? "성공!" : "실패"} ${e.grade}등급`,
+        lines: [
+          e.why,
+          `${e.score}점${e.top ? " · 🆕 이 시나리오 최고 기록" : e.prev ? ` · 최고 기록 ${e.prev}점` : ""}`,
+          "진행 탭 위쪽 결과 카드에서 공유용 문구를 복사할 수 있어요. 감독 생활은 그대로 이어져요.",
+        ],
+        tone: e.win ? "gold" : "bad",
+      },
+    ]);
+  }
 }
 
 MGR_ACTS.next = (mgr) => {
@@ -159,10 +210,15 @@ MGR_ACTS.pick = (mgr, d) => {
   const res = mgrResolve(mgr, q.id, d.opt);
   if (!res) return;
   // 결정적 순간은 큰 화면으로, 나머지는 위쪽 상자로
-  if (q.key === "moment") showBigMoments([{ kicker: q.title, title: res.title, lines: [res.text], tone: res.tone || "gold" }]);
+  if (q.key === "moment" || q.key === "natGame" || (q.key === "live" && res.text))
+    showBigMoments([{ kicker: q.title, title: res.title, lines: [res.text], tone: res.tone || "gold" }]);
   else if (res.text) mgrNote = res;
   mgrBigNews(mgr, hadTeam, wasPhase);
   window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+MGR_CHANGES.liveSet = (mgr, d, v) => {
+  if (["on", "off"].includes(v)) mgr.liveSet = v; // live.js
 };
 
 MGR_ACTS.leave = () => {
@@ -215,7 +271,7 @@ MGR_ACTS.wipe = (mgr, d) => {
   }
   try {
     localStorage.removeItem(MGR_KEY);
-  } catch (e) {
+  } catch {
     // 저장소를 못 쓰는 환경이면 그냥 넘어감
   }
   mgrCur = null;

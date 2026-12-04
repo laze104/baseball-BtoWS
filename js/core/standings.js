@@ -84,6 +84,7 @@ function teamPct(player, report, team, lg, war) {
   let pct = 0.5 + report.teamBase[team];
   if (lg === "COLLEGE") pct += ((COLLEGES.find((c) => c.name === team) || { tier: 2 }).tier - 2) * 0.06; // 대학은 야구부 전력 차이가 큼
   if (team === player.team) pct += war * 0.006; // 내 활약이 팀 승률에 보탬
+  if ((lg === "KBO2" || lg === "SANGMU") && team === "상무 피닉스") pct += 0.1; // 상무는 1군급 선수가 많아 거의 매년 1위
   if (lg === "KBO" && player.managers && player.managers[team] && player.managers[team].legend) pct += 0.015; // 레전드 감독 효과
   pct += standingBonus(player, team, lg, report.year); // 우승 전력 FA, 선수단 미팅, 신생구단 (flow.js)
   return pct;
@@ -166,6 +167,7 @@ function teamStanding(player, report) {
     report.awards.push(award);
   }
   saveLeagueTable(player, report, all, seeds); // 역대 순위 탭용 (아래 3번)
+  sideStanding(player, report); // 반대쪽 (1군이면 우리 2군, 퓨처스면 우리 1군)
   addMonthlyStandings(report.standing, games, report); // 월별 순위 그래프용 (아래 2번)
 }
 
@@ -250,6 +252,30 @@ function addMonthlyStandings(standing, games, report) {
 // ---------------------------------------------
 
 // 매 시즌 리그 전체 승패를 history 에 같이 저장함 (역대 순위 탭에서 씀)
+
+// 반대쪽 순위: 1군이면 우리 2군 퓨처스 순위, 퓨처스면 우리 1군 순위. 순위표 밑에 접어서 보여 줌 (내 리그가 먼저)
+function sideStanding(player, report) {
+  const lg = player.league;
+  const club = TEAMS.KBO.includes(player.team) ? player.team : null;
+  if (!club || (lg !== "KBO" && lg !== "KBO2")) return;
+  const other = lg === "KBO" ? "KBO2" : "KBO";
+  const games = LEAGUES[other].games;
+  const base = report.teamBase || (report.teamBase = {});
+  const all = TEAMS[other].map((team) => {
+    const key = `${other}:${team}`;
+    if (base[key] === undefined) base[key] = (Math.random() + Math.random() - 1) * 0.12 + (team === "상무 피닉스" ? 0.1 : 0);
+    const w = Math.round(games * clamp(0.5 + base[key], 0.3, 0.72));
+    return { team, w, l: games - w };
+  });
+  const g = groupOf(other, club);
+  const table = (g ? all.filter((t) => g.teams.includes(t.team)) : all).sort((a, b) => b.w - a.w);
+  report.standing.side = {
+    label: lg === "KBO" ? "우리 2군" : "우리 1군",
+    name: g ? g.name : LEAGUES[other].name,
+    table,
+    rank: table.findIndex((t) => t.team === club) + 1,
+  };
+}
 
 function saveLeagueTable(player, report, all, seeds) {
   const st = report.standing;

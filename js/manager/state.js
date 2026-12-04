@@ -24,6 +24,7 @@ function mgrLoad() {
   if (!mgr.history) mgr.history = [];
   if (!mgr.fa) mgr.fa = [];
   if (!mgr.trades) mgr.trades = [];
+  if (!mgr.waiver) mgr.waiver = []; // 웨이버 명단 (v1.10 전 저장)
   if (!mgr.prot) mgr.prot = { p20: [], p35: [] }; // 보호선수 명단 (알림 탭)
   for (const t of mgrTeams(mgr)) {
     if (!t.roles) mgrAssignRoles(t, true); // 불펜 보직·벤치 역할이 없던 저장
@@ -35,6 +36,7 @@ function mgrLoad() {
       if (p.ovr0 === undefined) p.ovr0 = mgrOvr(p);
     }
   }
+  if (!mgr.fut) mgrFutInit(mgr); // 퓨처스리그가 없던 저장 (v1.08 전): 순위는 지금부터 셈
   // 첫해라 작년 기록이 없던 저장 (v1.08 전): 한 번만 채우고 바로 저장 (다시 불러와도 숫자 안 바뀌게)
   if (!mgr.histSeed) {
     mgrSeedHist(mgr);
@@ -60,6 +62,11 @@ function mgrMail(mgr, title, body, kind) {
 // options: [{ id, label, detail }]
 function mgrAsk(mgr, key, title, text, options, data) {
   mgr.queue.push({ id: mgr.qid++, key, title, text, options, data: data || {} });
+}
+
+// 방금 올린 결정을 맨 앞으로 (이어지는 결정: 경기 중 개입 다음 작전, 대표팀 다음 경기 등)
+function mgrAskFirst(mgr) {
+  mgr.queue.unshift(mgr.queue.pop());
 }
 
 // 진행 탭에 보여 줄 보고서
@@ -116,6 +123,7 @@ function mgrCreate(info) {
     career: { w: 0, l: 0, seasons: 0, titles: 0, post: 0, fired: 0, awards: [] },
     fa: [],
     trades: [],
+    waiver: [],
     prot: { p20: [], p35: [] },
   };
   mgrNewLeague(mgr); // season.js

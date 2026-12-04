@@ -21,6 +21,7 @@ function mgrNewLeague(mgr) {
   const tiers = shuffle([3, 2, 1.5, 1, 0, 0, -1, -1.5, -2, -3]);
   mgr.season = { mi: 0, camp: null };
   MGR_KBO.forEach((name, i) => (mgr.league.teams[name] = mgrMakeTeam(mgr, name, tiers[i])));
+  mgrFutInit(mgr); // futures.js: 퓨처스리그 12팀
   mgrSetOutlook(mgr);
 }
 
@@ -55,6 +56,7 @@ function mgrGoalFor(mgr, name) {
 function mgrNewSeason(mgr) {
   mgr.phase = "camp";
   mgr.season = { mi: 0, camp: null, played: false };
+  mgr.regY = mgr.year; // 이 시즌부터 등록일수로 FA 시즌 셈 (옛 저장은 다음 시즌부터)
   for (const team of mgrTeams(mgr)) {
     team.w = team.l = team.rs = team.ra = 0;
     team.log = "";
@@ -64,6 +66,8 @@ function mgrNewSeason(mgr) {
       p.form = 0;
       p.rest = false;
       p.down = undefined;
+      p.regD = 0; // 1군 등록일수 (winter.js)
+      p.lvS = undefined;
       p.mood = Math.round((p.mood + 55) / 2); // 겨울을 나면 묵은 감정은 반쯤 풀림
       if (p.il && p.inj < 1) p.il = false;
       p.fline = null;
@@ -73,6 +77,7 @@ function mgrNewSeason(mgr) {
     }
     for (const a of team.army || []) {
       a.p.fline = null;
+      a.p.regD = 0;
       a.p.ovr0 = mgrOvr(a.p);
     }
     if (team.name !== mgr.team) {
@@ -80,6 +85,8 @@ function mgrNewSeason(mgr) {
       mgrCoachLineup(team);
     }
   }
+  for (const w of mgr.waiver || []) Object.assign(w.p, { line: null, fline: null, fat: 0, form: 0, mpt: 0, ovr0: mgrOvr(w.p) }); // 웨이버 대기 선수도 새 시즌
+  mgrFutInit(mgr); // futures.js: 퓨처스 순위 새로
   const my = mgrMy(mgr);
   let back = [];
   if (my) {
@@ -120,6 +127,7 @@ function mgrNewSeason(mgr) {
     {},
   );
   mgrMediaDayAsk(mgr); // paper.js
+  mgrCaptainAsk(mgr, "camp"); // dugout.js: 주장 선임
   mgrIntlStart(mgr, "camp"); // abroad.js: WBC (3월)
 }
 
@@ -165,7 +173,7 @@ function mgrNextLabel(mgr) {
 // 결정 하나를 내린 뒤: 결정적 순간이 다 끝났으면 그 달을 마감함
 function mgrAfterDecision(mgr) {
   const S = mgr.season;
-  if (mgr.phase === "season" && S && S.played && !mgr.queue.some((q) => q.key === "moment")) mgrCloseMonth(mgr);
+  if (mgr.phase === "season" && S && S.played && !mgr.queue.some((q) => q.key === "moment" || q.key === "live")) mgrCloseMonth(mgr);
 }
 
 // ---------------------------------------------
@@ -173,11 +181,13 @@ function mgrAfterDecision(mgr) {
 // ---------------------------------------------
 function mgrStartBreak(mgr) {
   mgr.phase = "break";
+  const star = mgrFutAllStar(mgr); // futures.js: 퓨처스 올스타전 (전역 전 상무 선수도 나감)
   const back = mgrMilReturn(mgr); // develop.js: 군 복무 마친 선수 복귀
+  mgrWaiverAi(mgr, true); // waiver.js: 그래서 정원 넘친 다른 구단은 웨이버로 정리
   mgrIntlStart(mgr, "break"); // abroad.js: 올림픽 (2028)
   const my = mgrMy(mgr);
   if (!my) return;
-  if (back.length && mgr.report) mgr.report.lines.push(...back);
+  if (mgr.report) mgr.report.lines.push(...back, ...star);
   mgrBreakTalk(mgr); // front.js: 단장 면담
   mgrHalfPressAsk(mgr); // paper.js: 전반기 결산 기자회견
   if (Math.random() < 0.45) mgrTradeOffer(mgr, null); // front.js: 다른 구단이 먼저 제안
@@ -191,11 +201,13 @@ function mgrStartPost(mgr) {
   const S = mgr.season;
   mgr.phase = "post";
   S.final = st.map((t) => t.name);
+  mgr.lastFinal = S.final; // 개막 전 웨이버 순번용 (waiver.js)
   S.post = { stage: 0, seeds: S.final.slice(0, 5), cur: S.final[4], log: [], plan: null, tired: 0, mine: null };
   const asia = mgrAsianGames(mgr); // develop.js
+  const fut = mgrFutEnd(mgr); // futures.js: 퓨처스 타이틀, 챔피언결정전
   const my = mgrMy(mgr);
   if (!my) return;
-  if (asia.length && mgr.report) mgr.report.lines.push(...asia);
+  if (mgr.report) mgr.report.lines.push(...asia, ...fut);
   const me = st.find((t) => t.name === my.name);
   const r = mgr.report;
   const line = `🏁 정규시즌 종료: ${me.w}승 ${me.l}패, ${me.rank}위. ${me.rank <= 5 ? "가을야구 진출!" : "가을야구에는 못 갔어요."}`;

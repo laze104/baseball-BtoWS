@@ -6,7 +6,15 @@
 // =============================================
 
 const BACKUP_GAME = "baseball-BtoWS"; // 이 게임 파일인지 확인용
-const BACKUP_KEYS = ["baseball-save", "baseball-ranking", "baseball-hof", "baseball-achievements", "baseball-manager", "baseball-manager-hall"];
+const BACKUP_KEYS = [
+  "baseball-save",
+  "baseball-ranking",
+  "baseball-hof",
+  "baseball-achievements",
+  "baseball-manager",
+  "baseball-manager-hall",
+  "baseball-manager-chal",
+];
 
 function backupMsg(text, bad) {
   const el = $("backup-msg");
@@ -21,7 +29,7 @@ function exportBackup() {
     try {
       const v = localStorage.getItem(k);
       if (v) keys[k] = v;
-    } catch (e) {
+    } catch {
       // 시크릿 창 등: 못 읽는 건 건너뜀
     }
   }
@@ -49,7 +57,7 @@ function parseBackup(text) {
   let data;
   try {
     data = JSON.parse(text);
-  } catch (e) {
+  } catch {
     return null;
   }
   if (!data || data.game !== BACKUP_GAME || !data.keys || typeof data.keys !== "object") return null;
@@ -57,7 +65,7 @@ function parseBackup(text) {
     if (!BACKUP_KEYS.includes(k) || typeof data.keys[k] !== "string") return null;
     try {
       JSON.parse(data.keys[k]); // 안에 든 것도 깨지지 않았는지
-    } catch (e) {
+    } catch {
       return null;
     }
   }
@@ -85,7 +93,7 @@ function importBackup(file) {
         if (data.keys[k]) localStorage.setItem(k, data.keys[k]);
         else localStorage.removeItem(k);
       }
-    } catch (e) {
+    } catch {
       backupMsg("저장 공간에 쓰지 못했어요 (시크릿 창이면 안 될 수 있어요).", true);
       return;
     }

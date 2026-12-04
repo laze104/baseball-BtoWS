@@ -417,7 +417,7 @@ function checkAchievements(player) {
     let ok = false;
     try {
       ok = a.check(player);
-    } catch (e) {
+    } catch {
       ok = false;
     }
     if (ok) {

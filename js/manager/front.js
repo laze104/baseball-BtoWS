@@ -90,6 +90,7 @@ function mgrHire(mgr, o) {
 function mgrFire(mgr, why) {
   const my = mgrMy(mgr);
   if (!my) return;
+  mgrChalFail(mgr, why); // challenge.js
   if (why === "mid") mgrRecordSeason(mgr, my, mgrRank(mgr, my.name), "시즌 중 경질");
   const fired = why === "mid" || why === "end";
   mgr.lastTeam = my.name;
@@ -415,6 +416,8 @@ function mgrSeasonReview(mgr) {
   mgrSetReport(mgr, `${mgr.year} 시즌 결산`, lines, { fans });
   mgrMail(mgr, `${mgr.year} 시즌 결산: ${result}`, lines.slice(0, 3).join("\n"), "front");
 
+  mgrChalSeason(mgr, { rank, result, champ, ks, pct }); // challenge.js: 도전 시나리오 판정 (경질 전에)
+
   // 거취
   if (mgr.trust < 22 || (lv === -1 && mgr.trust < 34)) mgrFire(mgr, "end");
   else if (con.left <= 0) {
@@ -464,7 +467,7 @@ function mgrRetire(mgr) {
   saveJSON(MGR_HALL_KEY, hall.slice(0, 30));
   try {
     localStorage.removeItem(MGR_KEY);
-  } catch (e) {
+  } catch {
     // 저장소를 못 쓰는 환경이면 그냥 넘어감
   }
   return entry;

@@ -55,6 +55,17 @@ function mgrRenderCreate() {
     }
     html += `</div><button type="button" data-s="direct">이 감독으로 시작</button>`;
 
+    // 도전 시나리오 (challenge.js). 이름·전직은 위에서 고른 그대로
+    const best = loadJSON(MGR_CHAL_KEY, {});
+    html += `<h3>🏆 도전 시나리오 <small>정해진 구단·조건에서 목표를 이뤄 보세요. 이름과 전직은 위에서 고른 그대로예요</small></h3>`;
+    for (const key of Object.keys(MGR_CHAL)) {
+      const C = MGR_CHAL[key];
+      const b = best[key];
+      html += `<button type="button" class="choice" data-s="chal" data-v="${key}">${C.icon} ${C.name} <small>목표: ${C.goal} · ${C.years}시즌<br>${C.desc}${
+        b ? `<br>최고 기록: ${b.grade}등급 ${b.score}점 (${mgrCleanName(b.name)}, ${b.win ? "성공" : "실패"})` : ""
+      }</small></button>`;
+    }
+
     html += `<h3>인생 2막 <small>은퇴한 선수가 코치를 거쳐 감독으로</small></h3>`;
     const ranking = loadRanking();
     if (!ranking.length) html += `<p class="small">아직 은퇴한 선수가 없어요. 선수 모드에서 한 명을 은퇴까지 키우면 여기에 나와요.</p>`;
@@ -96,8 +107,8 @@ function mgrRenderCreate() {
 }
 
 // 새 감독으로 감독 화면 열기
-function mgrBegin(info) {
-  const mgr = mgrCreate(info);
+function mgrBegin(info, chal) {
+  const mgr = chal ? mgrChalCreate(chal, info) : mgrCreate(info);
   mgrDraft = null;
   mgrCur = null;
   mgrTab = "go";
@@ -126,6 +137,13 @@ mgrCreateScreen.addEventListener("click", (event) => {
       return;
     }
     mgrBegin({ name: D.name, bg: D.bg });
+    return;
+  } else if (s === "chal") {
+    if (!D.name) {
+      $("mgr-name").focus();
+      return;
+    }
+    mgrBegin({ name: D.name, bg: D.bg }, el.dataset.v);
     return;
   } else if (s === "legacy") {
     mgrStartCoach(loadRanking()[Number(el.dataset.v)]);

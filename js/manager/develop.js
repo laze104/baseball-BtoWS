@@ -22,39 +22,8 @@ const mgrIsProspect = (p) => !p.frn && p.age <= MGR_DEV.age;
 const mgrSangmu = (team) => (team.army || []).filter((a) => a.kind === "sangmu").map((a) => a.p);
 
 // ---------------------------------------------
-// 1. 퓨처스리그 한 달 (2군 선수, 상무 선수)
-// 2군 타자는 잘하는 순(집중 육성 선수 먼저) 9명이 주전, 4명은 반쯤, 나머지는 가끔
-// 돌려주는 값: [{ p, line }] 이번 달 기록
+// 1. 퓨처스리그 기록 (경기는 futures.js 12팀 리그에서 돌림)
 // ---------------------------------------------
-function mgrFarmMonth(mgr, list, regular) {
-  const games = MGR_DEV.farmGames;
-  const L = mgrFarmLevel();
-  const env = LEAGUE_ENV.KBO2;
-  const out = [];
-  const rank = (p) => mgrOvr(p) + (p.focus ? 6 : 0);
-  const put = (p, line, isBat) => {
-    p.fline = p.fline ? addSeason(p.fline, line, isBat) : line;
-    const share = isBat ? line.PA / (games * 3.6) : line.outs / (games * 1.4);
-    p.mpt = Math.max(p.mpt || 0, clamp(share, 0, 1) * MGR_DEV.farmPlay);
-    out.push({ p, line });
-  };
-  const bats = list.filter((p) => p.bat && !p.il).sort((a, b) => rank(b) - rank(a));
-  bats.forEach((p, i) => {
-    const [share, pa] = regular || i < 9 ? [0.9, 4] : i < 13 ? [0.45, 3.2] : [0.2, 2.4];
-    const g = Math.max(1, Math.round(games * share * (p.inj > 0 ? 0.5 : 1)));
-    put(p, simBattingSeason(p.stats, L.bat, g, pa, p.form || 0, p.pos, env), true);
-  });
-  const pits = list.filter((p) => !p.bat && !p.il).sort((a, b) => rank(b) - rank(a));
-  const sps = regular ? pits.filter((p) => p.pos === "선발") : [...pits.filter((p) => p.pos === "선발"), ...pits.filter((p) => p.pos !== "선발")].slice(0, 5);
-  for (const p of pits) {
-    const sp = sps.includes(p);
-    const n = sp ? 4 : clamp(Math.round(games * 0.3), 3, 8);
-    const line = simPitchingSeason(p.stats, L.pit, sp ? "starter" : "setup", n, p.form || 0, env);
-    line.role = sp ? "선발" : "불펜";
-    put(p, line, false);
-  }
-  return out;
-}
 
 // 올해 퓨처스 기록 한 줄
 function mgrFarmText(p) {
@@ -107,14 +76,16 @@ function mgrGrowTeam(mgr, team, mine) {
 // 이번 달 퓨처스 경기와 성장 (mgrPlayMonth 에서 1군 기록을 만든 뒤에 불림). 내 구단 소식을 S.month.notes 에 붙임
 function mgrDevMonth(mgr) {
   const S = mgr.season;
+  const fut = mgrFutMonth(mgr); // futures.js: 12팀 퓨처스리그 한 달
   for (const team of mgrTeams(mgr)) {
     const mine = team.name === mgr.team;
-    const farm = mgrFarmMonth(
-      mgr,
-      team.players.filter((p) => p.lv === 2),
-      false,
-    );
-    mgrFarmMonth(mgr, mgrSangmu(team), true);
+    // 재활 경기 없이 1군에서 뛴 선수: 다음 달 다칠 위험이 커짐
+    for (const p of team.players)
+      if (p.rehab && p.lv === 1) {
+        p.rehab = 0;
+        p.risk = true;
+      }
+    const farm = mine ? fut.mine : [];
     const grown = mgrGrowTeam(mgr, team, mine);
     if (!mine || !S.month) continue;
     const bats = farm.filter((x) => x.p.bat && x.line.PA >= 50);
@@ -128,7 +99,11 @@ function mgrDevMonth(mgr) {
       const q = mgrBest(pits, (x) => x.line.WAR);
       hot.push(`${q.p.name} 평균자책 ${q.line.ERA.toFixed(2)}`);
     }
-    if (hot.length) S.month.notes.push(`🌾 퓨처스 이달의 활약: ${hot.join(" · ")}`);
+    const fr = mgrFutRankOf(mgr, team.name);
+    S.month.notes.push(
+      `🌾 퓨처스 ${mgrFutLg(team.name)}리그 ${fr.rank}위 (${fr.w}승 ${fr.l}패${fr.t ? ` ${fr.t}무` : ""})${hot.length ? ` · 이달의 활약: ${hot.join(" · ")}` : ""}`,
+    );
+    S.month.notes.push(...fut.notes);
     const top = grown
       .filter((x) => !mgrSangmu(team).includes(x.p))
       .sort((a, b) => b.to - b.from - (a.to - a.from))
@@ -224,25 +199,40 @@ function mgrSendArmy(mgr, id) {
   return { ok: true, text };
 }
 
-// 병역 버튼 (육성 탭 병역 표, 선수 상세). 비시즌에만
+// 상무 자동 지원 잠금 켜고 끄기 (육성 탭·선수 상세, 아무 때나)
+function mgrMilLock(mgr, id) {
+  const my = mgrMy(mgr);
+  const p = my && mgrFind(my, id);
+  if (p) p.milLock = p.milLock ? 0 : 1;
+}
+
+// 병역 버튼 (육성 탭 병역 표, 선수 상세). 지원·입대는 비시즌에만, 잠금은 아무 때나
 function mgrMilButtons(mgr, p) {
-  if (mgr.phase !== "offseason" || p.frn || p.mil || p.faDue) return "";
-  const b = [];
+  if (p.frn || p.mil) return "";
+  const lock = `<button class="mini secondary" data-act="milLock" data-id="${p.id}" title="코치진이 상무에 자동으로 지원시키지 않게">${p.milLock ? "🔒 잠금" : "🔓 자동"}</button>`;
+  if (mgr.phase !== "offseason" || p.faDue) return `<span class="mgr-btns">${lock}</span>`;
+  const b = [lock];
   if (!mgrSangmuCheck(mgr, p)) b.push(`<button class="mini" data-act="sangmu" data-id="${p.id}">상무 지원</button>`);
   b.push(`<button class="mini secondary" data-act="army" data-id="${p.id}">현역 입대</button>`);
   return `<span class="mgr-btns">${b.join("")}</span>`;
 }
 
-// 코치에게 맡기기가 켜져 있으면 남은 상무 지원 자리를 코치가 채움 (나이 많은 미필부터, 1군 주축은 빼고)
-function mgrAutoSangmu(mgr) {
+// 겨울 끝에 코치진이 남은 상무 지원 자리를 채울 선수 (나이 많은 미필부터, 1군 선수도). 🔒 잠근 선수는 빼고
+function mgrSangmuPlan(mgr) {
   const my = mgrMy(mgr);
   const O = mgr.season && mgr.season.off;
-  if (!my || !mgr.auto || !O) return [];
-  const core = new Set([...my.lineup.map((s) => s.id), ...my.rot, my.closer, ...my.setup]);
-  const cands = my.players.filter((p) => !mgrSangmuCheck(mgr, p) && !core.has(p.id)).sort((a, b) => b.age - a.age || mgrOvr(b) - mgrOvr(a));
+  if (!my || !O) return [];
+  const left = MGR_DEV.sangmu - (O.sangmu || 0);
+  if (left <= 0) return [];
+  return my.players
+    .filter((p) => !mgrSangmuCheck(mgr, p) && !p.milLock)
+    .sort((a, b) => b.age - a.age || mgrOvr(b) - mgrOvr(a))
+    .slice(0, left);
+}
+
+function mgrAutoSangmu(mgr) {
   const news = [];
-  for (const p of cands) {
-    if ((O.sangmu || 0) >= MGR_DEV.sangmu) break;
+  for (const p of mgrSangmuPlan(mgr)) {
     const r = mgrApplySangmu(mgr, p.id);
     news.push(r.ok ? `🎖️ ${p.name} 상무 합격 (코치진이 지원, ${mgr.year + 2}년 여름 복귀)` : `🎖️ ${p.name} 상무 불합격 (코치진이 지원)`);
   }
@@ -302,11 +292,22 @@ function mgrMilReturn(mgr) {
 // 시즌이 끝날 때 (mgrStartPost) 불림. 내 구단 소식을 돌려줌
 function mgrAsianGames(mgr) {
   if ((mgr.year - 2026) % 4 !== 0) return [];
+  if (mgrNatHook(mgr, "ag", "post")) return []; // team-korea.js: 국가대표 감독이면 직접 치름
+  return mgrAsianGamesAuto(mgr);
+}
+
+// 다른 감독이 치르는 아시안게임: 만 25세 이하 24명, 금메달 75%
+function mgrAsianGamesAuto(mgr) {
   const all = [];
-  for (const t of mgrTeams(mgr)) for (const p of t.players) if (mgrIsProspect(p) && !p.il) all.push({ p, t });
+  for (const t of mgrTeams(mgr)) for (const p of [...t.players, ...mgrSangmu(t)]) if (mgrIsProspect(p) && !p.il) all.push({ p, t }); // 상무 선수도 뽑힘
   all.sort((a, b) => mgrOvr(b.p) - mgrOvr(a.p));
   const squad = all.slice(0, 24);
   const gold = Math.random() < 0.75;
+  return mgrAsianGamesFinish(mgr, squad, gold, gold ? "금메달" : "금메달 실패");
+}
+
+// 아시안게임 결과: 금메달이면 미필 병역 혜택. 우리 팀 선수가 있으면 보고서 줄
+function mgrAsianGamesFinish(mgr, squad, gold, text) {
   const mine = squad.filter((x) => x.t.name === mgr.team);
   const freed = [];
   if (gold)
@@ -317,7 +318,7 @@ function mgrAsianGames(mgr) {
     }
   if (!mine.length) return [];
   const lines = [
-    `🇰🇷 ${mgr.year} 아시안게임 대표팀 ${gold ? "금메달" : "금메달 실패"}. 우리 팀에서 ${mine.map((x) => x.p.name).join(", ")} 출전.${freed.length ? ` ${freed.join(", ")} 병역 혜택!` : ""}`,
+    `🇰🇷 ${mgr.year} 아시안게임 대표팀 ${text}. 우리 팀에서 ${mine.map((x) => x.p.name).join(", ")} 출전.${freed.length ? ` ${freed.join(", ")} 병역 혜택!` : ""}`,
   ];
   mgrMail(mgr, `아시안게임 ${gold ? "금메달" : "결과"}`, lines[0], "news");
   return lines;

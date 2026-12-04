@@ -64,6 +64,7 @@ function mgrParkLine(line, park, isBat) {
 function mgrMod(mgr, team, p) {
   let mod = (p.form || 0) + mgrCoachMod(team, p); // coach.js: 타격·투수·배터리 코치
   if (p.inj > 0) mod -= 2;
+  if (p.rehab && p.lv === 1) mod -= 1.5; // 재활 경기 없이 바로 1군 (futures.js)
   if (!p.bat) mod -= p.fat / 20;
   if (team.name === mgr.team) {
     mod += clamp((p.mood - 60) / 15, -2, 2);
@@ -269,8 +270,9 @@ function mgrScore() {
 }
 
 // 경기 하나 기록. day 자리의 '?'(결정 대기)를 채울 때도 씀
-function mgrPlayGame(mgr, home, away, homeWin, day) {
-  const [ws, ls] = mgrScore();
+// score: [이긴 팀 점수, 진 팀 점수] (경기 중 개입 live.js 는 실제 점수), 없으면 아무렇게나
+function mgrPlayGame(mgr, home, away, homeWin, day, score) {
+  const [ws, ls] = score || mgrScore();
   const win = homeWin ? home : away;
   const lose = homeWin ? away : home;
   win.w++;
@@ -318,7 +320,7 @@ const mgrRank = (mgr, name) => mgrStandings(mgr).find((t) => t.name === name).ra
 
 // 달 시작: 부상 회복·새 부상·컨디션, 엔트리와 라인업 정리. 내 구단 소식을 글로 돌려줌
 function mgrMonthPrep(mgr) {
-  const notes = [];
+  const notes = mgrWaiverRun(mgr); // waiver.js: 지난번 공시 결과 먼저
   for (const team of mgrTeams(mgr)) {
     const my = team.name === mgr.team;
     const safe = my && mgr.season.camp === "body" ? 0.65 : 1;
@@ -330,7 +332,15 @@ function mgrMonthPrep(mgr) {
           p.il = false;
           p.inj = 0;
           p.lv = 2; // 부상자 명단에서 풀리면 일단 2군. 올리는 건 감독(코치) 몫
-          if (my) notes.push(`🩹 ${p.name} 부상 회복. 1군에 올릴 수 있어요.`);
+          p.rehab = 1; // 퓨처스 재활 경기 전 (futures.js)
+          if (my && mgr.fut && mgr.fut.rehab === "direct") {
+            const err = mgrPromote(mgr, team, p.id);
+            notes.push(
+              err
+                ? `🩹 ${p.name} 부상 회복. 1군 자리가 없어 2군에서 재활 경기부터 뛰어요.`
+                : `🩹 ${p.name} 부상 회복, 바로 1군 등록. 재활 경기를 건너뛰어 이번 달은 감이 덜 올라왔어요.`,
+            );
+          } else if (my) notes.push(`🩹 ${p.name} 부상 회복. 이번 달은 퓨처스에서 재활 경기를 뛰어요.`);
         }
         continue;
       }
@@ -370,6 +380,8 @@ function mgrPlayMonth(mgr) {
   const games = MGR_RULES.monthGames;
   const teams = mgrTeams(mgr);
   const notes = mgrMonthPrep(mgr);
+  mgrCaptainMonth(mgr, notes); // dugout.js: 주장 효과
+  mgrRegStart(mgr); // winter.js: 등록일수용 달 시작 1군 여부
   const wars = {};
   S.pit = {};
   S.month = { games: [], pend: [], notes, stars: [] };
@@ -389,6 +401,7 @@ function mgrPlayMonth(mgr) {
       0.75,
     );
   }
+  mgrRainMonth(mgr, pct); // dugout.js: 우천 취소·더블헤더
   for (let d = S.mi * games; d < (S.mi + 1) * games; d++) {
     for (const [h, a] of mgrPairs(d)) {
       const home = teams[h];
@@ -405,7 +418,8 @@ function mgrPlayMonth(mgr) {
     }
   }
   S.played = true;
-  for (const g of S.month.pend) mgrMakeMoment(mgr, g); // people.js
+  // 첫 경기는 경기 중 개입 (live.js), 나머지는 결정적 순간 (people.js)
+  S.month.pend.forEach((g, i) => (i === 0 && mgr.liveSet !== "off" ? mgrLiveStart(mgr, g) : mgrMakeMoment(mgr, g)));
   if (!mgr.queue.length) mgrCloseMonth(mgr);
 }
 
@@ -462,6 +476,8 @@ function mgrCloseMonth(mgr) {
     mgrFitPitchers(t, S.pit[t.name] || [], w, games - w);
   }
   S.pit = null;
+  mgrRegClose(mgr); // winter.js: 1군 등록일수
+  if (S.mi < 5) mgrWaiverAi(mgr); // waiver.js: 다른 구단 시즌 중 방출
   for (const t of mgrTeams(mgr)) for (const p of t.players) p.rest = false; // 휴식은 한 달만
   const month = MGR_RULES.months[S.mi];
   const my = mgrMy(mgr);
@@ -470,7 +486,11 @@ function mgrCloseMonth(mgr) {
     const w = (part.match(/W/g) || []).length;
     mgrMonthReport(mgr, month, w, games - w); // people.js: 기분, 신뢰도, 기사, 다음 결정거리
   }
+  mgrBanMonth(mgr); // dugout.js: 출장정지 한 달 끝
+  if (mgr.team && S.mi < 5) mgrIncidentRoll(mgr); // dugout.js: 사건사고
+  if (mgr.team) mgrCaptainSlump(mgr); // dugout.js: 6월 주장 부담
   S.mi++;
+  if (mgr.team) mgrRainAsks(mgr); // dugout.js: 장마 전·9월 전 방침
   S.played = false;
   S.month = null;
   if (S.mi <= MGR_TRADE.deadline + 1) mgrAiTrade(mgr, 0.25); // trade.js: 7월이 끝날 때까지 다른 구단끼리 트레이드

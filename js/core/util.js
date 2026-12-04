@@ -56,7 +56,7 @@ function loadJSON(key, fallback) {
   try {
     const text = localStorage.getItem(key);
     return text ? (JSON.parse(text) ?? fallback) : fallback;
-  } catch (e) {
+  } catch {
     return fallback;
   }
 }
@@ -66,7 +66,7 @@ function saveJSON(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
     return true;
-  } catch (e) {
+  } catch {
     return false;
   }
 }

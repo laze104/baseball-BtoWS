@@ -26,6 +26,7 @@ function phaseStep(player) {
 
 // 시즌 결과 탭 맨 아래 진행 버튼: 진행 버튼과 똑같이 다음 구간으로
 // 답할 메일이 남아 있으면 메일 답장 칸으로 보냄 (player-view.js advanceOrGuide)
+/* exported advanceFromResult */ // 화면 글 안 onclick 에서 부름
 function advanceFromResult() {
   advanceOrGuide();
 }

@@ -12,7 +12,11 @@ const AWARD_LINE = {
   KBO: { war: 7, hr: 36, avg: 0.35, rbi: 115, ops: 1.0, sb: 42, w: 16, k: 185, sv: 36, hld: 30, era: 2.4 },
   NPB: { war: 7, hr: 33, avg: 0.325, rbi: 100, ops: 0.93, sb: 33, w: 15, k: 180, sv: 38, hld: 35, era: 2.0 },
   MLB: { war: 8, hr: 46, avg: 0.33, rbi: 120, ops: 1.0, sb: 45, w: 17, k: 230, sv: 40, hld: 32, era: 2.6 },
+  // 퓨처스: 북부·남부 리그별 1위 수준 (타격왕 .350 안팎, 홈런왕 15~19개, 평균자책 2점대 후반)
+  KBO2: { war: 4.5, hr: 16, avg: 0.35, rbi: 66, ops: 0.97, sb: 25, w: 12, k: 110, sv: 16, hld: 14, era: 2.8 },
 };
+AWARD_LINE.SANGMU = AWARD_LINE.KBO2;
+const FUTURES_TITLES = ["avg", "hr", "rbi", "w", "era"]; // 퓨처스 리그별 시상 (타율·홈런·타점·다승·평균자책)
 
 // ---------------------------------------------
 // 1. 출전 계획
@@ -360,6 +364,11 @@ function checkAwards(player, report) {
 
   allStar(player, report); // 올스타 (awards.js)
 
+  // 퓨처스 타이틀 (북부·남부리그 1위)
+  if ((lg === "KBO2" || lg === "SANGMU") && report.ranks) {
+    for (const r of report.ranks) if (r.rank === 1 && FUTURES_TITLES.includes(r.key)) addAward(player, report, `퓨처스 ${TITLE_NAMES[r.key]}`);
+    return;
+  }
   if (!TOP_LEAGUES.includes(lg) || !report.ranks) return;
 
   // 타이틀: 리그 1위 기록

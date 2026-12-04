@@ -4246,6 +4246,94 @@ p.warn {
   }
 }
 
+/* 경기 중 개입 (live.js): 전광판, 지난 플레이, 지금 상황 */
+.mgr-ask.k-live {
+  border-color: rgba(110, 190, 255, 0.45);
+  background: linear-gradient(180deg, rgba(110, 190, 255, 0.1), rgba(110, 190, 255, 0.01) 70%), var(--panel2);
+}
+.mgr-live-board {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 4px 0 8px;
+  font-variant-numeric: tabular-nums;
+  background: rgba(7, 11, 20, 0.55);
+  border-radius: 8px;
+}
+.mgr-live-board th,
+.mgr-live-board td {
+  padding: 4px 5px;
+  text-align: center;
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--line);
+}
+.mgr-live-board th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.mgr-live-board td.name {
+  text-align: left;
+  white-space: nowrap;
+}
+.mgr-live-board tr.mine td {
+  color: var(--gold2);
+}
+.mgr-live-log {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font-size: 0.86rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.mgr-live-now {
+  font-size: 1.02rem;
+}
+.mgr-live-set {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0 12px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.mgr-live-set select {
+  min-width: 180px;
+}
+@media (max-width: 480px) {
+  .mgr-live-board th,
+  .mgr-live-board td {
+    padding: 3px 2px;
+    font-size: 0.78rem;
+  }
+}
+
+/* 도전 시나리오 상자 (진행 탭 맨 위, challenge.js) */
+.mgr-chal {
+  margin-bottom: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--edge);
+  border-left: 4px solid var(--gold);
+  border-radius: 10px;
+  background: rgba(7, 11, 20, 0.6);
+}
+.mgr-chal p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.mgr-chal.win {
+  border-left-color: var(--good);
+}
+.mgr-chal.lose {
+  border-left-color: var(--bad2);
+}
+.mgr-chal .grade {
+  color: var(--gold);
+  font-size: 1.2em;
+}
+.mgr-chal button {
+  margin-top: 8px;
+}
+
 /* ========== 28. 화면 크기별: 폰 ========== */
 @media (max-width: 759px) {
   body {
@@ -4492,6 +4580,52 @@ p.warn {
 }
 #mgr-main .mgr-table small.farm {
   opacity: 0.6;
+}
+#mgr-main tr.farm td {
+  opacity: 0.6;
+}
+details.side-std {
+  margin: 8px 0;
+}
+details.side-std summary {
+  cursor: pointer;
+  font-size: 14px;
+  opacity: 0.85;
+}
+.mgr-fut-std {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+}
+.mgr-fut-std table {
+  width: 100%;
+}
+.mgr-fut-set {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  align-items: center;
+  margin: 6px 0 10px;
+  font-size: 13px;
+}
+.mgr-fut-set label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.mgr-fut-set select {
+  width: auto;
+  min-width: 140px;
+}
+.mgr-fut-set small {
+  opacity: 0.75;
+}
+@media (max-width: 760px) {
+  .mgr-fut-std,
+  .mgr-fut-set {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ========== 움직임 줄이기 (기기 설정 '동작 줄이기'를 켠 사람) ==========

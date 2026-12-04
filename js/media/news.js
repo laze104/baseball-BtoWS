@@ -728,6 +728,7 @@ function showNews(player) {
 }
 
 // 시즌 결과에서 기사 제목 누르면 뉴스 탭의 그 기사로
+/* exported openArticle */ // 화면 글 안 onclick 에서 부름
 function openArticle(i) {
   setTab("news");
   const el = document.getElementById(`article-${i}`);

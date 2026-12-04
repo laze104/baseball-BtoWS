@@ -30,6 +30,8 @@ function mgrTags(team, p, own) {
   if (role) t.push(`<span class="star">${role}</span>`);
   if (p.frn) t.push(`<span>${p.frn === 2 ? "아시아쿼터" : "외국인"}</span>`);
   if (p.ys) t.push("<span>육성</span>");
+  if (team.cap === p.id) t.push(`<span class="good">🅲 주장</span>`);
+  if (p.ban) t.push(`<span class="bad">⚖️ 출장정지 ${p.ban}달</span>`);
   if (p.il) t.push(`<span class="bad">🚑 ${Math.ceil(p.inj)}달</span>`);
   else if (p.inj > 0) t.push(`<span class="bad">🩹 잔부상</span>`);
   if (own) {
@@ -59,29 +61,36 @@ function mgrPlayerDetail(mgr, p, own) {
       .map((k) => `<li><span>${names[k]}</span><div class="bar" style="--v:${p.stats[k]}"></div><b>${p.stats[k]}</b></li>`)
       .join("")}</ul>`;
     const left = MGR_RULES.faYears - p.svc;
-    const deal = p.frn ? "1년 계약" : p.fa ? `FA 계약 ${Math.max(1, p.yrs)}년 남음` : left > 0 ? `FA 자격까지 ${left}시즌` : "올겨울 FA 자격";
-    html += `<p class="small">연봉 ${fmtMoney(p.sal)} · ${deal} · 기분 ${mgrFace(p.mood)}${p.frn ? "" : ` · 병역 ${mgrMilText(mgr, p)}`}${p.intl ? ` · 🇰🇷 국가대표 ${p.intl}회` : ""}${p.late === mgr.year ? " · ⏰ 캠프 지각 합류" : ""} ${mgrMilButtons(mgr, p)}</p>`;
+    const deal =
+      (p.frn ? "1년 계약" : p.fa ? `FA 계약 ${Math.max(1, p.yrs)}년 남음` : left > 0 ? `FA 자격까지 ${left}시즌` : "올겨울 FA 자격") + mgrRegText(mgr, p);
+    html += `<p class="small">연봉 ${fmtMoney(p.sal)} · ${deal} · 기분 ${mgrFace(p.mood)}${p.frn ? "" : ` · 병역 ${mgrMilText(mgr, p)}`}${p.intl ? ` · 🇰🇷 국가대표 ${p.intl}회` : ""}${p.late === mgr.year ? " · ⏰ 캠프 지각 합류" : ""} ${mgrMilButtons(mgr, p)} ${mgrWaiveButton(mgr, p)}</p>`;
   } else html += `<p class="small">다른 구단 선수라 세부 능력치는 볼 수 없어요. 능력 숫자는 우리 스카우트가 본 범위예요.</p>`;
   html += `<p class="small">🔭 ${own ? "전력분석팀" : "스카우트"} 잠재력 평가: ${mgrPotText(mgr, p, own)} <small>(의견일 뿐이라 틀릴 수 있어요)</small></p>`;
-  const rows = [...p.hist];
+  if (p.futT && p.futT.length) html += `<p class="small">🏅 ${p.futT.join(" · ")}</p>`;
+  // 1군 기록 + 퓨처스 기록(회색 줄). 같은 해면 1군 먼저
+  const rows = [...p.hist, ...(p.fhist || []).map((h) => ({ ...h, farm: 1 }))].sort((a, b) => a.y - b.y || (a.farm || 0) - (b.farm || 0));
   const l = p.line;
   if (l && (p.bat ? l.PA : l.outs)) rows.push({ ...l, y: "올해", t: "" });
+  const f = p.fline;
+  if (f && (p.bat ? f.PA : f.outs) && !(p.fhist || []).some((h) => h.y === mgr.year)) rows.push({ ...f, y: "올해", t: "퓨처스", farm: 1 });
   if (!rows.length) return html + `<p class="small">1군 기록이 아직 없어요.</p>`;
+  const tr = (h) => `<tr${h.farm ? ` class="farm" title="퓨처스리그"` : ""}><td>${h.y}</td><td>${h.t}${h.farm && h.t !== "퓨처스" ? " 2군" : ""}</td>`;
   if (p.bat) {
     html += `<table><tr><th>연도</th><th>팀</th><th>경기</th><th>타석</th><th>타율</th><th>홈런</th><th>타점</th><th>도루</th><th>OPS</th><th>WAR</th></tr>${rows
       .map(
         (h) =>
-          `<tr><td>${h.y}</td><td>${h.t}</td><td>${h.G}</td><td>${h.PA}</td><td>${fmtRate(h.AVG)}</td><td>${h.HR}</td><td>${h.RBI}</td><td>${h.SB}</td><td>${fmtRate(h.OPS)}</td><td>${round(h.WAR, 1)}</td></tr>`,
+          `${tr(h)}<td>${h.G}</td><td>${h.PA}</td><td>${fmtRate(h.AVG)}</td><td>${h.HR}</td><td>${h.RBI}</td><td>${h.SB}</td><td>${fmtRate(h.OPS)}</td><td>${round(h.WAR, 1)}</td></tr>`,
       )
       .join("")}</table>`;
   } else {
     html += `<table><tr><th>연도</th><th>팀</th><th>경기</th><th>승</th><th>패</th><th>세</th><th>홀드</th><th>이닝</th><th>평균자책</th><th>WAR</th></tr>${rows
       .map(
         (h) =>
-          `<tr><td>${h.y}</td><td>${h.t}</td><td>${h.G}</td><td>${h.W}</td><td>${h.L}</td><td>${h.SV}</td><td>${h.HLD === undefined ? "-" : h.HLD}</td><td>${fmtInnings(h.outs)}</td><td>${h.ERA.toFixed(2)}</td><td>${round(h.WAR, 1)}</td></tr>`,
+          `${tr(h)}<td>${h.G}</td><td>${h.W}</td><td>${h.L}</td><td>${h.SV}</td><td>${h.HLD === undefined ? "-" : h.HLD}</td><td>${fmtInnings(h.outs)}</td><td>${h.ERA.toFixed(2)}</td><td>${round(h.WAR, 1)}</td></tr>`,
       )
       .join("")}</table>`;
   }
+  if (rows.some((h) => h.farm)) html += `<p class="small">회색 줄은 퓨처스리그(2군·상무·울산) 기록이에요.</p>`;
   return html;
 }
 
@@ -206,6 +215,19 @@ MGR_ACTS.up = (mgr, d) => {
 
 MGR_ACTS.down = (mgr, d) => {
   const my = mgrMy(mgr);
+  const q = my && mgrFind(my, Number(d.id));
+  const left = q && !d.sure ? mgrRegRisk(mgr, q) : 0; // winter.js
+  if (left) {
+    askConfirm({
+      title: `${q.name} 말소`,
+      text: `${mgrJ(q.name, "은")} 올해 1군 등록 ${MGR_REG.need}일을 채우면 FA 자격을 얻어요. 지금 말소하면 남은 달을 다 1군에 있어도 ${left}일밖에 못 채워서 FA가 1년 밀려요. 선수가 크게 서운해할 거예요. 그래도 말소할까요?`,
+      ok: "말소하기",
+      danger: true,
+    }).then((ok) => {
+      if (ok && mgrCur) mgrAfterAct(MGR_ACTS.down(mgrCur, { ...d, sure: "1" }));
+    });
+    return "stop";
+  }
   const err = mgrDemote(mgr, my, Number(d.id));
   if (err) {
     mgrNote = { title: "말소할 수 없어요", text: err, tone: "bad" };
@@ -390,7 +412,7 @@ MGR_TABS.front = (mgr) => {
     <li>🏢 단장 성향: <b>${gm.name}</b>. ${gm.desc}</li>
     ${S.goal ? `<li>🎯 올해 목표: <b>${MGR_GOALS[S.goal].name}</b>. ${MGR_GOALS[S.goal].desc}.</li>` : ""}
     <li>📝 내 계약: ${con.years}년 중 ${con.left}년 남음, 연봉 ${fmtMoney(con.sal)}</li>
-    <li>💰 선수단 연봉 (상위 40명, 외국인 제외): <b>${fmtMoney(pay)}</b> / 구단 예산 ${fmtMoney(my.budget)} <small>(리그 샐러리캡 ${fmtMoney(MGR_RULES.cap)})</small></li>
+    <li>💰 선수단 연봉 (상위 40명, 외국인 제외): <b>${fmtMoney(pay)}</b> / 구단 예산 ${fmtMoney(my.budget)} <small>(${mgrCapYear(mgr)} 샐러리캡 ${fmtMoney(mgrCap(mgrCapYear(mgr)))})</small></li>
     <li>👥 선수단 ${my.players.length}명 <small>(시즌 시작 전에 ${MGR_RULES.squad}명으로 정리돼요)</small></li>
   </ul>`;
 
@@ -532,6 +554,7 @@ MGR_TABS.career = (mgr) => {
       )
       .join("")}</table></div>`;
   } else html += `<p class="small">아직 치른 시즌이 없어요.</p>`;
+  html += mgrNatCareerHtml(mgr); // manager-korea.js
   const hall = mgrLoadHall();
   if (hall.length) {
     html += `<h3>감독 명예의 전당 <small>은퇴한 감독들</small></h3><div class="mgr-scroll"><table><tr><th>이름</th><th>시즌</th><th>승</th><th>패</th><th>우승</th><th>가을야구</th><th>은퇴</th></tr>${hall

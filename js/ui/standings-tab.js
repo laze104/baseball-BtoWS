@@ -17,6 +17,18 @@ function standingTableHtml(report) {
   if (report.league === "MLB") html += `<p class="small">MLB: 리그마다 지구 우승 3팀 + 와일드카드 3팀이 포스트시즌에 나가요.</p>`;
   if (report.league === "NPB") html += `<p class="small">NPB: 리그마다 1~3위가 클라이맥스 시리즈에 나가요.</p>`;
   if (report.league === "ABL") html += `<p class="small">호주리그: 11월~1월 겨울 리그, 팀당 40경기. 1~4위가 플레이오프에 나가 클랙스턴 실드를 다퉈요.</p>`;
+  if (report.league === "KBO2" || report.league === "SANGMU")
+    html += `<p class="small">퓨처스: 12팀이 북부·남부리그로 나눠 뛰고, 리그별 1·2위가 챔피언결정전(준결승 → 고척 단판 결승)에 나가요.</p>`;
+  const side = s.side;
+  if (side && side.table) {
+    const t0 = side.table[0];
+    html += `<details class="side-std"><summary>${side.label} · ${side.name} ${side.rank}위</summary><table class="standings"><tr><th>순위</th><th>팀</th><th>승</th><th>패</th><th>승률</th><th>게임차</th></tr>${side.table
+      .map((t, i) => {
+        const gb = (t0.w - t.w + (t.l - t0.l)) / 2;
+        return `<tr class="${t.team === report.team ? "mine" : ""}"><td>${i + 1}</td><td>${t.team}</td><td>${t.w}</td><td>${t.l}</td><td>${(t.w / (t.w + t.l)).toFixed(3).slice(1)}</td><td>${gb ? gb.toFixed(1) : "-"}</td></tr>`;
+      })
+      .join("")}</table></details>`;
+  }
   return html;
 }
 

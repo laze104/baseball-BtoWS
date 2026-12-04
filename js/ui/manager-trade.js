@@ -93,10 +93,11 @@ MGR_TABS.trade = (mgr) => {
   }
 
   // 선수 표
-  const tabs = { them: `${mgrShort(team.name)} 선수단`, me: "우리 선수단" };
-  html += `<div class="mgr-sub two">${Object.keys(tabs)
+  const tabs = { them: `${mgrShort(team.name)} 선수단`, me: "우리 선수단", wire: `웨이버 ${(mgr.waiver || []).length}명` };
+  html += `<div class="mgr-sub">${Object.keys(tabs)
     .map((k) => `<button class="mini${mgrDealSide === k ? "" : " secondary"}" data-act="dealSide" data-v="${k}">${tabs[k]}</button>`)
     .join("")}</div>`;
+  if (mgrDealSide === "wire") return html + mgrWaiverHtml(mgr, my); // manager-waiver.js
   const own = mgrDealSide === "me";
   const t = own ? my : team;
   const side = own ? "give" : "get";
