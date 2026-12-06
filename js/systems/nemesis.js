@@ -74,13 +74,18 @@ function nemesisSeason(player, report) {
   const level = LEAGUES[lg].level;
   const active = player.nemeses.filter((n) => n.league === lg && n.status === "active" && n.team !== report.team);
   // 한 시즌에 붙는 숙적은 3~5명 (같은 리그라도 매번 만나진 않음)
-  const faced = shuffle(active).slice(0, randomInt(3, 5));
+  const faced = duelFirst(player, shuffle(active)).slice(0, randomInt(3, 5)); // duel.js: 라이벌은 꼭 만남
   report.nemesis = [];
   for (const n of faced) {
     const vsBat = n.type === "pitcher"; // 상대가 투수면 나는 타석에 섬
     const mine = vsBat ? report.bat : report.pit;
     if (!mine) continue;
     const r = matchup(mine, vsBat, n, level);
+    if (n.pend) {
+      // 시즌 중 라이벌 결전 기록 (duel.js)
+      for (const k of Object.keys(r)) r[k] += n.pend[k] || 0;
+      n.pend = null;
+    }
     for (const k of Object.keys(n.tot)) n.tot[k] += r[k];
     n.log.push({ year: report.year, ...r });
     if (n.log.length > 12) n.log.shift();
@@ -90,6 +95,7 @@ function nemesisSeason(player, report) {
     report.nemesis.push({ name: n.name, team: n.team, stage: n.stage, vsBat, ...r });
   }
   if (!report.nemesis.length) delete report.nemesis;
+  duelSeason(player, report); // duel.js: 라이벌 지정·이정표
 }
 
 // 맞대결 한 시즌: 내 시즌 비율 기록에 상대 실력 차이를 섞음
@@ -174,7 +180,9 @@ function clutchNemesis(player, side) {
   const want = side === "bat" ? "pitcher" : "batter";
   const list = player.nemeses.filter((n) => n.league === lg && n.status === "active" && n.type === want && n.team !== player.team);
   if (!list.length) return null;
-  // 관계가 깊을수록 잘 걸림
+  // 라이벌(duel.js)이 제일 잘 걸리고, 관계가 깊을수록 잘 걸림
+  const d = duelOf(player);
+  if (d && list.includes(d) && Math.random() < 0.6) return d;
   const deep = list.filter((n) => n.stage >= 1);
   if (deep.length && Math.random() < 0.7) return pick(deep);
   return Math.random() < 0.5 ? pick(list) : null;
@@ -183,6 +191,7 @@ function clutchNemesis(player, side) {
 // 결정적 순간 결과를 숙적이 기억함
 function clutchNemesisResult(player, n, ok, choice) {
   if (!n) return [];
+  duelClutchNote(player, n, ok, choice); // duel.js
   const year = player.lastReport ? player.lastReport.year : gameYear(player);
   const news = [];
   if (ok) {
@@ -301,7 +310,7 @@ function showNemesis(player) {
     box.innerHTML = "<p class='empty'>아직 숙적이 없어요. KBO·NPB·MLB 1군에서 뛰면 자주 만나는 상대가 생겨요.</p>";
     return;
   }
-  let html = matchupTableHtml(player); // 상대 전적 (matchup.js)
+  let html = duelHtml(player) + matchupTableHtml(player); // 라이벌 (duel.js), 상대 전적 (matchup.js)
   html += `<h4>⚔️ 숙적 <small>많이 만나고, 크게 이기거나 지면 관계가 깊어져요</small></h4><div class="nem-cards">`;
   for (const n of list) {
     const ab = Math.max(1, n.tot.PA - n.tot.BB);

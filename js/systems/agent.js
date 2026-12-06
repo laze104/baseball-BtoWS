@@ -6,6 +6,8 @@
 // - 수수료는 에이전트가 맺은 계약의 계약금·연봉에서 떼감
 // - 데이터형 에이전시: 수수료 4%, 인센티브 조항·연봉조정 청문회에 강함
 // - 성향(style): gentle 신사형 / aggressive 공격형 / data 데이터형 → contract.js 에서 씀
+// - 개인 에이전트(지인 소개): 수수료 2%로 싸지만 사고가 잘 남 (endorse.js 에이전트 사고)
+// - risk: 시즌마다 사고 날 확률 (안 보여 줌. 화면엔 '업계 평판'만)
 // - 이름은 가상 회사임. 바꾸려면 AGENCIES만 고치면 됨
 // =============================================
 
@@ -20,6 +22,7 @@ const AGENCIES = {
     boost: [1.04, 1.08],
     nego: 0.12,
     withdraw: 0.15,
+    risk: 0.03,
     pitch: '"구단들 사정은 제가 제일 잘 압니다. 원소속팀이랑도 얼굴 붉히지 않게 정리해 드릴게요."',
     desc: "🤵 신사형 · 수수료 3% · 제안 +4~8% · 떠나도 친정과 얼굴 안 붉힘",
   },
@@ -33,6 +36,7 @@ const AGENCIES = {
     boost: [1.05, 1.1],
     nego: 0.16,
     withdraw: 0.13,
+    risk: 0.03,
     pitch: '"감으로 협상 안 합니다. 선수님 가치는 숫자로 증명해 드릴게요. 인센티브 조항도 꼼꼼히 챙깁니다."',
     desc: "📊 데이터형 · 수수료 4% · 제안 +5~10% · 인센티브 조항 잘 따옴 · 연봉조정 청문회에 강함",
   },
@@ -47,8 +51,23 @@ const AGENCIES = {
     nego: 0.22,
     withdraw: 0.1,
     mega: true,
+    risk: 0.07,
     pitch: '"시장 최고 대우가 아니면 사인하지 마세요. 메이저리그 구단들 전화번호는 제가 다 갖고 있습니다."',
     desc: "🦈 공격형 · 수수료 5% · 제안 +8~15% · 해외 구단 연결 · 옵트아웃·거부권 잘 따옴 · 친정 팬들은 싫어함",
+  },
+  solo: {
+    id: "solo",
+    style: "gentle",
+    styleLabel: "개인",
+    name: "개인 에이전트 (지인 소개)",
+    boss: "고향 선배 박모 씨",
+    rate: 0.02,
+    boost: [1.0, 1.04],
+    nego: 0.06,
+    withdraw: 0.2,
+    risk: 0.2,
+    pitch: '"형만 믿어. 수수료도 반값이고, 광고도 형이 아는 데 많아."',
+    desc: "💸 수수료 2% · 아는 사이라 편함 · 업계 평판은 '글쎄요'",
   },
 };
 
@@ -73,6 +92,7 @@ function agentPitch(player, reason) {
   const opts = [];
   const big = overseasTalent(player);
   const show = big ? [AGENCIES.big, AGENCIES.data, AGENCIES.local] : [AGENCIES.local, AGENCIES.data];
+  show.push(AGENCIES.solo); // 싸지만 위험한 선택지 (endorse.js 에이전트 사고)
   for (const a of show) opts.push({ id: a.id, label: `🕴️ ${a.name}와 계약`, detail: a.desc });
   opts.push({ id: "self", label: "혼자 협상한다", detail: "수수료 없음 · 지금처럼 원소속팀·급한 팀과만 직접 협상" });
   const lead = big ? AGENCIES.big : AGENCIES.local;

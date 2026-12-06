@@ -160,6 +160,8 @@ function mgrStartOffseason(mgr) {
   if (my) {
     mgrFixLineup(my);
     lines.push(`🤝 올겨울 단장에게 영입·잔류 요청을 ${O.req}번 할 수 있어요. (프런트 탭)`);
+    const pk = mgrPickSummary(mgr); // draft-room.js: 트레이드로 오간 지명권
+    if (pk) lines.push(pk);
     const go = my.players.filter((p) => !p.frn && !p.mil && p.age >= MGR_DEV.enlistAge).map((p) => p.name);
     if (go.length) lines.push(`🪖 만 ${MGR_DEV.enlistAge}세 미필: ${go.join(", ")}. 겨울이 끝나면 현역으로 입대해요.`);
     const last = my.players.filter((p) => !p.frn && !p.mil && p.age === MGR_DEV.milAge[1]).map((p) => p.name);
@@ -198,6 +200,11 @@ function mgrOffseasonAsks(mgr) {
     "신인 드래프트 방침",
     `스카우트 팀장이 올해 드래프트 방침을 물어요. 구단마다 ${MGR_RULES.draftRounds}라운드까지 ${MGR_RULES.draftRounds}명씩 뽑아요.`,
     [
+      {
+        id: "direct",
+        label: "📋 라운드마다 직접 뽑는다",
+        detail: "비시즌 끝에 드래프트 룸이 열려요. 스카우트 리포트(★, 오차 있음)를 보고 고르고, 픽을 내릴 수도 있어요",
+      },
       { id: "best", label: "스카우트 팀에 맡긴다", detail: "순번마다 제일 나은 선수를 뽑아요" },
       { id: "ready", label: "대졸 즉시 전력감 위주", detail: "바로 1군 백업으로 쓸 수 있지만 더 크기는 어려워요" },
       { id: "upside", label: "고졸 유망주 위주", detail: "몇 년은 2군에서 키워야 해요. 터지면 주전감이에요" },
@@ -234,6 +241,7 @@ function mgrOffseasonAsks(mgr) {
     );
   }
   mgrFinCampAsk(mgr); // winter.js: 마무리 캠프
+  if (mgr.phil && mgr.year - (mgr.philY || mgr.year) >= MGR_PHIL_FIT.ask) mgrPhilAsk(mgr, true); // philosophy.js
   mgrNegoAsk(mgr); // salary.js: 연봉 협상
   if (Math.random() < 0.4) mgrTradeOffer(mgr, null);
 }
@@ -629,16 +637,18 @@ function mgrEndOffseason(mgr) {
   const order = [...(S.final || MGR_KBO)].reverse();
   if (mgrDraft2Year(mgr)) news.push(...mgrDraft2(mgr, order));
   const picked = [];
-  for (let rd = 0; rd < MGR_RULES.draftRounds; rd++) {
+  // 직접 지명으로 이미 뽑았으면 건너뜀 (draft-room.js). 지명권은 트레이드로 주인이 바뀌었을 수 있음
+  for (let rd = 0; !O.dd && rd < MGR_RULES.draftRounds; rd++) {
     (rd === 0 ? mgrCapOrder(mgr, order) : order).forEach((name, i) => {
-      const team = mgrTeamOf(mgr, name);
-      const p = mgrRookie(mgr, team, rd, i, team === my ? O.draft : "best");
+      const team = mgrTeamOf(mgr, mgrPickOwner(mgr, name, rd, mgr.year));
+      const p = mgrRookie(mgr, team, rd, i, team === my && O.draft !== "direct" ? O.draft : "best");
       p.rk = mgr.year; // 올해 뽑은 신인은 바로 방출하지 않음
       team.players.push(p);
       if (team === my) picked.push(`${p.name} (${p.pos}, 만 ${p.age}세)`);
     });
   }
   if (picked.length) news.push(`🎓 신인 지명: ${picked.join(", ")}`);
+  if (O.dsum) news.push(O.dsum);
 
   // 선수단 정리, 다른 구단 감독 교체
   for (const team of teams) {

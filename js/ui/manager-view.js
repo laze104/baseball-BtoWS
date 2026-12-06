@@ -121,7 +121,7 @@ MGR_ACTS.chalCopy = (mgr) => {
 MGR_TABS.go = (mgr) => {
   let html = mgrNoteHtml() + mgrChalHtml(mgr);
   for (const q of mgr.queue) {
-    html += `<div class="mgr-ask k-${q.key}"><h3>${q.title}</h3>${q.key === "live" ? q.text : q.key === "natPick" ? mgrNatPickHtml(mgr, q) : `<p>${q.text}</p>`}${q.options
+    html += `<div class="mgr-ask k-${q.key}"><h3>${q.title}</h3>${q.key === "live" || q.key === "dpick" ? q.text : q.key === "natPick" ? mgrNatPickHtml(mgr, q) : `<p>${q.text}</p>`}${q.options
       .map(
         (o) => `<button class="choice" data-act="pick" data-q="${q.id}" data-opt="${o.id}">${o.label}${o.detail ? `<small>${o.detail}</small>` : ""}</button>`,
       )

@@ -147,7 +147,11 @@ function resolveClutch(player, choice, option) {
   const opt = CLUTCH_OPTIONS[choice.side].find((o) => o.id === option.id);
   // 기본은 능력치, 상대 성향 읽으면 보너스 (boxscore.js)
   // 숨긴 부상 안고 뛰면 -10%p (dilemma.js)
-  const success = Math.random() < clutchChance(player, choice.side, opt, choice.level) + tendBonus(choice, option.id) - (choice.pain ? 0.1 : 0);
+  // 직접 승부(clutch-play.js)로 정해진 결과가 있으면 그걸 씀
+  const success =
+    choice.forced !== undefined
+      ? choice.forced
+      : Math.random() < clutchChance(player, choice.side, opt, choice.level) + tendBonus(choice, option.id) - (choice.pain ? 0.1 : 0);
   player.lastClutch = success;
   // 포스트시즌 마지막 시리즈 결과 확정
   const lr = player.lastReport;

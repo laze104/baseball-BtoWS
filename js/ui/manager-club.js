@@ -27,13 +27,15 @@ function mgrClubHtml(mgr, my) {
     <li>육성선수 ${my.players.filter((p) => p.ys).length}명 <small>2군에서만 뛰고, 5월 1일부터 정식 선수로 바꿔야 1군에 올라가요 (선수단 탭 등록 버튼).</small></li>
   </ul>`;
 
+  html += mgrPhilHtml(mgr, my); // philosophy.js
+
   // 코치진
   const shake = ["season", "break"].includes(mgr.phase) && !S.shake;
   html += `<h3>🧢 코치진${S && S.shake && ["season", "break"].includes(mgr.phase) ? ` <small>올 시즌 ${MGR_COACH_ROLES[S.shake.role === "both" ? "bat" : S.shake.role].name}${S.shake.role === "both" ? "·투수코치" : ""} 개편함</small>` : ""}</h3>`;
   html += `<div class="mgr-scroll"><table class="mgr-table"><tr><th>코치</th><th>나이</th><th>능력</th><th>이력·맡는 일</th>${shake ? "<th></th>" : ""}</tr>`;
   for (const k of MGR_COACH_KEYS) {
     const c = my.coaches[k];
-    html += `<tr><td class="name">${c.name}<br><small>${MGR_COACH_ROLES[k].name}</small></td><td>${c.age}</td><td><span class="pot">${mgrCoachStars(c)}</span></td><td class="mgr-coach-bio"><small>${c.bio} · ${mgr.year - c.y + 1}년째<br>${MGR_COACH_ROLES[k].desc}</small></td>${
+    html += `<tr><td class="name">${c.name}<br><small>${MGR_COACH_ROLES[k].name}</small></td><td>${c.age}</td><td><span class="pot">${mgrCoachStars(c)}</span></td><td class="mgr-coach-bio"><small>${c.bio}${mgrPhilTag(my, c)} · ${mgr.year - c.y + 1}년째<br>${MGR_COACH_ROLES[k].desc}</small></td>${
       shake ? `<td><button class="mini secondary" data-act="coachShake" data-v="${k}">개편</button></td>` : ""
     }</tr>`;
   }
@@ -50,7 +52,7 @@ function mgrClubHtml(mgr, my) {
     html += `<div class="mgr-scroll"><table class="mgr-table"><tr><th>코치</th><th>나이</th><th>능력</th><th>이력</th><th></th></tr>${pool
       .map(
         (c, i) =>
-          `<tr><td class="name">${c.name}<br><small>${MGR_COACH_ROLES[c.role].name}</small></td><td>${c.age}</td><td><span class="pot">${mgrCoachStars(c)}</span></td><td><small>${c.bio}</small></td><td><button class="mini" data-act="coachHire" data-v="${i}"${O.coach && !c.no ? "" : " disabled"}>${c.no ? "무산" : "영입 요청"}</button></td></tr>`,
+          `<tr><td class="name">${c.name}<br><small>${MGR_COACH_ROLES[c.role].name}</small></td><td>${c.age}</td><td><span class="pot">${mgrCoachStars(c)}</span></td><td><small>${c.bio}${mgrPhilTag(my, c)}</small></td><td><button class="mini" data-act="coachHire" data-v="${i}"${O.coach && !c.no ? "" : " disabled"}>${c.no ? "무산" : "영입 요청"}</button></td></tr>`,
       )
       .join("")}</table></div><p class="small">데려오면 그 보직의 지금 코치는 팀을 떠나요. 능력 좋은 코치일수록 몸값이 세서 단장이 망설여요.</p>`;
   }

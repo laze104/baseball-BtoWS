@@ -38,7 +38,7 @@ function mgrFarmText(p) {
 // ---------------------------------------------
 
 // 능력치에 성장 몫을 나눠 넣음. 집중 훈련이 있으면 절반이 그 능력치로 감
-function mgrAddGrowth(p, pts) {
+function mgrAddGrowth(p, pts, lean) {
   const keys = Object.keys(p.bat ? BATTER_STATS : PITCHER_STATS);
   const fdef = p.focus && mgrFocusSet(p)[p.focus];
   const fk = fdef ? fdef.keys : [];
@@ -46,6 +46,7 @@ function mgrAddGrowth(p, pts) {
   if (!p.gx) p.gx = {};
   for (const k of keys) {
     let inc = fk.length ? (fk.includes(k) ? (total * 0.5) / fk.length : (total * 0.5) / (keys.length - fk.length)) : pts;
+    if (lean) inc *= lean.includes(k) ? 1.35 : 0.86; // 육성 철학 방향 (philosophy.js). 합은 거의 그대로
     inc *= 0.6 + Math.random() * 0.8;
     const v = (p.gx[k] || 0) + inc;
     const up = Math.floor(v);
@@ -65,8 +66,9 @@ function mgrGrowTeam(mgr, team, mine) {
     const room = p.pot - from;
     if (room <= 0) continue;
     const ageK = p.age <= 21 ? 1.1 : p.age <= 23 ? 1 : 0.85;
-    const pts = room * MGR_DEV.rate * (0.35 + 0.65 * (p.mpt || 0)) * ageK * coach * (p.focus ? MGR_DEV.focusK : 1) * mgrCoachGrow(team, p); // coach.js
-    mgrAddGrowth(p, pts);
+    const phil = mine ? mgrPhilGrow(team, p) : 1; // philosophy.js
+    const pts = room * MGR_DEV.rate * (0.35 + 0.65 * (p.mpt || 0)) * ageK * coach * phil * (p.focus ? MGR_DEV.focusK : 1) * mgrCoachGrow(team, p); // coach.js
+    mgrAddGrowth(p, pts, mine ? mgrPhilLean(team, p) : null);
     const to = mgrOvr(p);
     if (to > from) grown.push({ p, from, to });
   }

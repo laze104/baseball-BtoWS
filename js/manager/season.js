@@ -128,6 +128,8 @@ function mgrNewSeason(mgr) {
   );
   mgrMediaDayAsk(mgr); // paper.js
   mgrCaptainAsk(mgr, "camp"); // dugout.js: 주장 선임
+  mgrPhilSync(mgr); // philosophy.js: 육성 철학 (처음이면 물어봄)
+  if (!mgr.phil) mgrPhilAsk(mgr);
   mgrIntlStart(mgr, "camp"); // abroad.js: WBC (3월)
 }
 
@@ -153,6 +155,8 @@ function mgrAdvance(mgr) {
   else if (mgr.phase === "post") mgrPostRound(mgr);
   else if (mgr.phase === "review")
     mgrStartOffseason(mgr); // offseason.js
+  else if (mgr.phase === "offseason" && mgrDraftOn(mgr))
+    mgrDraftStart(mgr); // draft-room.js: 직접 지명
   else if (mgr.phase === "offseason") mgrEndOffseason(mgr);
   return "";
 }
@@ -166,6 +170,7 @@ function mgrNextLabel(mgr) {
   if (mgr.phase === "break") return "후반기 시작! 7월 진행";
   if (mgr.phase === "post") return S.post && S.post.stage <= 3 ? `${MGR_ROUNDS[S.post.stage]} 진행` : "가을야구 진행";
   if (mgr.phase === "review") return "비시즌으로";
+  if (mgr.phase === "offseason" && mgrDraftOn(mgr)) return "📋 신인 드래프트 룸 열기";
   if (mgr.phase === "offseason") return "시장 마감하고 새 시즌으로";
   return "구단을 골라 주세요";
 }

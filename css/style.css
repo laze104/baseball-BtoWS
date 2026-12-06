@@ -31,6 +31,7 @@
    25. 부상, 2군, 상대 전적
    26. 오른쪽 피드 (PC)
    27. 감독 모드 (manager-*.js)
+   27-2. v1.14 직접 승부 미니게임, 라이벌, 드래프트 룸, 육성 철학
    28. 화면 크기별: 폰
    29. 화면 크기별: 태블릿
    30. 화면 크기별: PC 3단 (왼쪽 메뉴 · 가운데 · 오른쪽 피드)
@@ -4332,6 +4333,239 @@ p.warn {
 }
 .mgr-chal button {
   margin-top: 8px;
+}
+
+/* ========== 27-2. v1.14: 직접 승부 미니게임, 라이벌 상자, 드래프트 룸, 육성 철학 ========== */
+.cp-entry {
+  margin: 10px 0 6px;
+}
+.cp-go {
+  width: 100%;
+  min-height: 56px;
+  font-size: 1.1rem;
+  font-weight: 800;
+  background: var(--grad-gold);
+  color: var(--deep);
+  border-radius: 14px;
+  box-shadow: var(--lift);
+}
+.cp-go small {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.cp-game {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+  margin: 8px 0;
+}
+.cp-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--gold2);
+}
+.cp-count {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin: 8px 0;
+  font-weight: 700;
+}
+.cp-count i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 3px;
+  border-radius: 50%;
+  border: 1px solid var(--soft2);
+  vertical-align: middle;
+}
+.cp-count i.b {
+  background: var(--good);
+  border-color: var(--good);
+}
+.cp-count i.s {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.cp-n {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 500;
+}
+.cp-field {
+  position: relative;
+  height: 200px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #13301f 0%, #1c4a2d 100%);
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  cursor: pointer;
+}
+.cp-zone {
+  position: absolute;
+  left: 34%;
+  width: 32%;
+  top: 70%;
+  height: 22%;
+  border: 2px dashed rgba(255, 255, 255, 0.55);
+  border-radius: 4px;
+}
+.cp-plate {
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  top: 86%;
+  height: 3px;
+  background: var(--gold);
+}
+.cp-ball {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #f4f4f4;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%);
+}
+.cp-ball.fast {
+  background: #ffffff;
+  outline: 3px solid var(--blue);
+}
+.cp-ball.brk {
+  background: #ffe9a8;
+  outline: 3px solid var(--bad);
+}
+.cp-tag {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font-weight: 800;
+  color: var(--gold2);
+}
+.cp-log {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 120px;
+  overflow-y: auto;
+  font-size: 0.9rem;
+  color: var(--soft);
+}
+.cp-log li {
+  padding: 2px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.cp-q {
+  margin: 6px 0;
+  font-weight: 700;
+}
+.cp-row,
+.cp-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0;
+}
+.cp-grid button {
+  flex: 1 1 30%;
+}
+.cp-field.pit {
+  height: 150px;
+}
+.cp-pick,
+.cp-spot {
+  width: auto;
+  margin-top: 0;
+  flex: 1 1 22%;
+  min-height: 44px;
+  padding: 8px 6px;
+  background: var(--raise);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.cp-pick.on,
+.cp-spot.on {
+  background: var(--gold-bg);
+  border-color: var(--gold);
+  color: var(--gold2);
+}
+.cp-act {
+  width: 100%;
+  min-height: 60px;
+  margin: 8px 0;
+  font-size: 1.25rem;
+  font-weight: 900;
+  background: var(--grad-gold);
+  color: var(--deep);
+  border-radius: 14px;
+}
+.cp-act:disabled {
+  opacity: 0.4;
+}
+.cp-meter {
+  position: relative;
+  height: 26px;
+  margin: 8px 0;
+  border-radius: 13px;
+  background: var(--raise2);
+  overflow: hidden;
+}
+.cp-sweet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--good);
+  opacity: 0.55;
+}
+.cp-cursor {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 4px;
+  margin-left: -2px;
+  background: var(--gold2);
+  left: 0;
+}
+.duel-box {
+  background: var(--panel2);
+  border: 1px solid var(--gold-deep);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.duel-table {
+  width: 100%;
+  font-size: 0.88rem;
+  text-align: center;
+}
+.duel-big {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 0.88rem;
+  color: var(--soft);
+}
+.mgr-draft-log {
+  margin: 6px 0;
+  padding-left: 18px;
+  font-size: 0.88rem;
+  color: var(--soft);
+}
+.mgr-phil-tag {
+  font-size: 0.78rem;
+  color: var(--soft2);
+}
+.mgr-phil-tag.good {
+  color: var(--good);
+}
+.mgr-phil-tag.bad {
+  color: var(--bad);
 }
 
 /* ========== 28. 화면 크기별: 폰 ========== */

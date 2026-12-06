@@ -3,11 +3,11 @@
 // 엔진은 js/manager/trade.js. 담아 둔 카드는 저장 안 함 (새로 켜면 비어 있음)
 // =============================================
 
-let mgrDeal = { team: "", get: [], give: [], counter: null, cash: 0, ret: 0 }; // counter: { id, text } 상대가 더 달라는 내 선수 / cash +우리가 줌 -상대가 줌 / ret 연봉 보조 %
+let mgrDeal = { team: "", get: [], give: [], counter: null, cash: 0, ret: 0, pg: "", pt: "" }; // counter: { id, text } 상대가 더 달라는 내 선수 / cash +우리가 줌 -상대가 줌 / ret 연봉 보조 %
 let mgrDealSide = "them"; // 아래 표: them 상대 선수단 / me 우리 선수단
 
 function mgrDealReset(team) {
-  mgrDeal = { team: team || mgrDeal.team, get: [], give: [], counter: null, cash: 0, ret: 0 };
+  mgrDeal = { team: team || mgrDeal.team, get: [], give: [], counter: null, cash: 0, ret: 0, pg: "", pt: "" }; // pg·pt: 주는·받는 지명권 (draft-room.js)
 }
 
 // 담은 선수 칩 하나
@@ -76,9 +76,17 @@ MGR_TABS.trade = (mgr) => {
     .join("")}</select></label><label>🤝 연봉 보조 <select data-chg="dealRet">${MGR_TRADE.ret
     .map((v) => `<option value="${v}"${mgrDeal.ret === v ? " selected" : ""}>${v ? `보내는 선수 연봉 ${v}% 우리가 냄` : "없음"}</option>`)
     .join("")}</select></label></div>`;
+  // 지명권 (draft-room.js). 가진 픽만 고를 수 있음
+  const myPk = mgrPicksOf(mgr, my);
+  const thPk = mgrPicksOf(mgr, team);
+  if (!myPk.some((k) => mgrPickCode(k) === mgrDeal.pg)) mgrDeal.pg = "";
+  if (!thPk.some((k) => mgrPickCode(k) === mgrDeal.pt)) mgrDeal.pt = "";
+  const pkSel = (list, cur, chg, none) =>
+    `<select data-chg="${chg}"><option value="">${none}</option>${list.map((k) => `<option value="${mgrPickCode(k)}"${cur === mgrPickCode(k) ? " selected" : ""}>${mgrPickName(mgr, k)}</option>`).join("")}</select>`;
+  html += `<div class="mgr-money"><label>📋 줄 지명권 ${pkSel(myPk, mgrDeal.pg, "dealPg", "없음")}</label><label>📋 받을 지명권 ${pkSel(thPk, mgrDeal.pt, "dealPt", "없음")}</label></div>`;
   if (gets.length || gives.length)
     html += `<p class="small">💰 연봉 ${add >= 0 ? "+" : "-"}${fmtMoney(Math.abs(add))}${money.cash > 0 ? ` · 현금 ${fmtMoney(money.cash)}` : money.cash < 0 ? ` · 현금 ${fmtMoney(-money.cash)} 받음` : ""} → 올해 쓰는 돈 ${fmtMoney(pay)} / 예산 ${fmtMoney(my.budget)}${pay > my.budget ? ` <b class="bad">예산 초과</b>` : ""}</p>`;
-  html += `<p class="small">현금을 얹거나 보내는 선수 연봉을 보태 주면 상대 단장이 카드를 더 좋게 봐요 (1억이면 백업 선수 하나쯤). 돈 많은 구단에 현금을 달라고 할 수도 있어요. 보조한 연봉과 현금은 다음 비시즌 전까지 우리 예산에서 빠져요.</p>`;
+  html += `<p class="small">현금을 얹거나 보내는 선수 연봉을 보태 주면 상대 단장이 카드를 더 좋게 봐요 (1억이면 백업 선수 하나쯤). 지명권도 주고받을 수 있어요 (올겨울 드래프트 1~4라운드, 리빌딩 구단이 특히 좋아함). 돈 많은 구단에 현금을 달라고 할 수도 있어요. 보조한 연봉과 현금은 다음 비시즌 전까지 우리 예산에서 빠져요.</p>`;
   const hint = mgrTradeHint(mgr, gets, gives);
   if (hint) html += `<p class="small">🔎 스카우트 메모: ${hint}</p>`;
   if (mgrDeal.counter) {
@@ -87,7 +95,7 @@ MGR_TABS.trade = (mgr) => {
       <button class="choice" data-act="dealAccept">받아들인다<small>${c.name}까지 얹어서 바로 성사돼요</small></button>
       <button class="choice" data-act="dealDecline">거절한다<small>${mgrShort(team.name)}와는 다음 기간에 다시 이야기해요</small></button></div>`;
   } else {
-    const can = st.open && !asked && gets.length && gives.length;
+    const can = st.open && !asked && (gets.length || mgrDeal.pt) && (gives.length || mgrDeal.pg);
     html += `<div class="mgr-two-btn"><button data-act="dealSend"${can ? "" : " disabled"}>트레이드 제안하기</button><button class="secondary" data-act="dealClear">비우기</button></div>`;
     if (asked && st.open) html += `<p class="small">${mgrShort(team.name)} 단장은 이번에는 더 이야기를 안 하겠대요.</p>`;
   }
@@ -147,6 +155,16 @@ MGR_CHANGES.dealTeam = (mgr, d, v) => {
 
 MGR_CHANGES.dealCash = (mgr, d, v) => {
   mgrDeal.cash = Number(v) || 0;
+  mgrDeal.counter = null;
+  return "view";
+};
+MGR_CHANGES.dealPg = (mgr, d, v) => {
+  mgrDeal.pg = v || "";
+  mgrDeal.counter = null;
+  return "view";
+};
+MGR_CHANGES.dealPt = (mgr, d, v) => {
+  mgrDeal.pt = v || "";
   mgrDeal.counter = null;
   return "view";
 };

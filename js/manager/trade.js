@@ -163,9 +163,12 @@ function mgrTradeJudge(mgr, team, gets, gives, x) {
   if (mgr.phase !== "offseason" && team.players.length - gets.length + gives.length > MGR_RULES.squad + 3)
     return { no: `${short} 단장: "우리 선수단에 자리가 없습니다."` };
 
-  const out = mgrPackage(gets.map((p) => mgrTradeWorth(team, p, false) * (core.includes(p) ? 1.35 : 1)));
+  // 지명권은 따로 더함 (draft-room.js). 상대가 내주는 픽은 out, 받는 픽은 inc
+  const pkOut = mgrPickWorth(mgr, team, mgrPickParse(x && x.pt));
+  const pkIn = mgrPickWorth(mgr, team, mgrPickParse(x && x.pg));
+  const out = mgrPackage(gets.map((p) => mgrTradeWorth(team, p, false) * (core.includes(p) ? 1.35 : 1))) + pkOut;
   // 돈은 선수 가치에 더함 (상대가 현금을 내면 빼고). 리빌딩 구단은 돈을 더 반김
-  const inc = mgrPackage(gives.map((p) => mgrTradeWorth(team, p, true))) + m.value * (team.gm === "rebuild" ? 1.2 : 1);
+  const inc = mgrPackage(gives.map((p) => mgrTradeWorth(team, p, true))) + m.value * (team.gm === "rebuild" ? 1.2 : 1) + pkIn;
   // 남는 장사여야 받음. 같은 기간에 거절당하고 또 오면 조금씩 더 깐깐해짐
   const need = out * (1.05 + Math.random() * 0.1 + mgrTradeTries(mgr, team.name) * 0.04);
   if (inc >= need) return { ok: true };
@@ -176,7 +179,7 @@ function mgrTradeJudge(mgr, team, gets, gives, x) {
     let best = null;
     let bestV = Infinity;
     for (const p of pool) {
-      const v = mgrPackage([...gives, p].map((y) => mgrTradeWorth(team, y, true))) + m.value;
+      const v = mgrPackage([...gives, p].map((y) => mgrTradeWorth(team, y, true))) + m.value + pkIn;
       if (v >= need && v < bestV && !mgrTradeHole(my, [...gives, p], gets)) {
         best = p;
         bestV = v;
@@ -226,6 +229,7 @@ function mgrTradeDo(mgr, team, gets, gives, x) {
   const big = gets.some((p) => top(team).includes(p));
   mgrMovePlayers(mgr, my, team, gives);
   mgrMovePlayers(mgr, team, my, gets);
+  const pk = mgrPickMove(mgr, team, x); // draft-room.js: 지명권
   // 연봉 보조는 다음 비시즌 전까지 장부에만 남김 (mgrPayroll 이 team.adj 를 더함). 현금은 그해 예산에서 한 번 나감
   if (m.kept) {
     my.adj = (my.adj || 0) + m.kept;
@@ -241,11 +245,13 @@ function mgrTradeDo(mgr, team, gets, gives, x) {
   mgrCoachLineup(team);
   const money = m.cash > 0 ? [`현금 ${fmtMoney(m.cash)}`] : [];
   const back = m.cash < 0 ? [`현금 ${fmtMoney(-m.cash)}`] : [];
-  mgrTradeLog(mgr, my, [...gives.map((p) => p.name), ...money], team, [...gets.map((p) => p.name), ...back]);
+  mgrTradeLog(mgr, my, [...gives.map((p) => p.name), ...pk.give, ...money], team, [...gets.map((p) => p.name), ...pk.get, ...back]);
   if (star) mgr.fans = mgrClampStat(mgr.fans - 3);
   if (big) mgr.fans = mgrClampStat(mgr.fans + 2);
   const names = (l) => l.map((p) => `${p.name}(${p.pos})`).join(", ");
-  let text = `${mgrShort(team.name)}에서 ${names(gets)} 영입, ${names(gives)} 이적.`;
+  const gl = [names(gets), ...pk.get].filter(Boolean).join(", ");
+  const gv = [names(gives), ...pk.give].filter(Boolean).join(", ");
+  let text = `${mgrShort(team.name)}에서 ${gl || "없음"} 받고, ${gv || "없음"} 넘김.`;
   if (m.cash > 0) text += ` 현금 ${fmtMoney(m.cash)}을 얹었어요.`;
   if (m.cash < 0) text += ` 현금 ${fmtMoney(-m.cash)}도 받았어요.`;
   if (m.kept) text += ` 보낸 선수 연봉 중 ${fmtMoney(m.kept)}는 올해 우리가 내 줘요.`;
@@ -271,7 +277,11 @@ function mgrProposeTrade(mgr, name, getIds, giveIds, x) {
     };
   const gets = getIds.map((id) => mgrFind(team, id)).filter(Boolean);
   const gives = giveIds.map((id) => mgrFind(my, id)).filter(Boolean);
-  if (!gets.length || !gives.length) return { ok: false, text: "받을 선수와 줄 선수를 한 명 이상씩 골라 주세요." };
+  const pg = mgrPickParse(x && x.pg);
+  const pt = mgrPickParse(x && x.pt);
+  if ((!gets.length && !pt) || (!gives.length && !pg)) return { ok: false, text: "받을 것과 줄 것(선수나 지명권)을 하나 이상씩 골라 주세요." };
+  const pkErr = mgrPickDealOk(mgr, team, x); // draft-room.js
+  if (pkErr) return { ok: false, text: pkErr };
   if (gets.length > MGR_TRADE.max || gives.length > MGR_TRADE.max) return { ok: false, text: "한쪽에 3명까지만 넣을 수 있어요." };
   if (![...gets, ...gives].every(mgrTradable)) return { ok: false, text: "외국인 선수, 부상자, FA 협상 중인 선수는 트레이드할 수 없어요." };
   const gm = mgrTradeGM(mgr, gets, gives, x);

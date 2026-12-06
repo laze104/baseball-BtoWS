@@ -347,7 +347,7 @@ function mgrMonthPrep(mgr) {
       if (p.lv !== 1) continue;
       let risk = (p.bat ? 0.02 : 0.026) + p.fat / 1500;
       if (p.risk) risk *= 3; // 무리해서 쓴 선수 (people.js 혹사), 국가대표 다녀온 선수 (abroad.js)
-      risk *= mgrCoachSafe(team); // 트레이닝코치
+      risk *= mgrCoachSafe(team) * mgrPhilSafe(team); // 트레이닝코치, 육성 철학 (philosophy.js)
       p.risk = false;
       if (Math.random() >= risk * safe) continue;
       const roll = Math.random();
@@ -419,7 +419,7 @@ function mgrPlayMonth(mgr) {
   }
   S.played = true;
   // 첫 경기는 경기 중 개입 (live.js), 나머지는 결정적 순간 (people.js)
-  S.month.pend.forEach((g, i) => (i === 0 && mgr.liveSet !== "off" ? mgrLiveStart(mgr, g) : mgrMakeMoment(mgr, g)));
+  S.month.pend.forEach((g, i) => (i === 0 && mgr.liveSet !== "off" && !mgrProBanned(mgr) ? mgrLiveStart(mgr, g) : mgrMakeMoment(mgr, g)));
   if (!mgr.queue.length) mgrCloseMonth(mgr);
 }
 
@@ -485,6 +485,8 @@ function mgrCloseMonth(mgr) {
     const part = my.log.slice(from, from + games);
     const w = (part.match(/W/g) || []).length;
     mgrMonthReport(mgr, month, w, games - w); // people.js: 기분, 신뢰도, 기사, 다음 결정거리
+    const ph = mgrPhilMonth(mgr, w, games - w); // philosophy.js
+    if (ph && mgr.report) mgr.report.lines.push(ph);
   }
   mgrBanMonth(mgr); // dugout.js: 출장정지 한 달 끝
   if (mgr.team && S.mi < 5) mgrIncidentRoll(mgr); // dugout.js: 사건사고

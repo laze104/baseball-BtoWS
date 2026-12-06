@@ -15,6 +15,7 @@ function showMoney(player) {
   }
   html += serviceHtml(player);
   html += agentHtml(player); // 에이전트 (agent.js)
+  html += endorseHtml(player); // 광고 계약 (endorse.js)
   html += `<p class="small">연봉의 65%가 저축돼요 (세금·생활비 제외). 가격은 ${gameYear(player)}년 물가 기준이에요.</p>`;
 
   html += shopHtml(player);
@@ -23,7 +24,15 @@ function showMoney(player) {
 
 $("tab-money").addEventListener("click", async (event) => {
   if (event.target.dataset.fireAgent) {
-    if (!(await askConfirm({ title: `${currentPlayer.agent.name}와 에이전트 계약을 끝낼까요?`, text: "지금 계약 수수료는 계약이 끝날 때까지 계속 나가요.", ok: "계약 끝내기", danger: true }))) return;
+    if (
+      !(await askConfirm({
+        title: `${currentPlayer.agent.name}와 에이전트 계약을 끝낼까요?`,
+        text: "지금 계약 수수료는 계약이 끝날 때까지 계속 나가요.",
+        ok: "계약 끝내기",
+        danger: true,
+      }))
+    )
+      return;
     const line = `${currentPlayer.name}, ${currentPlayer.agent.name}와 결별`;
     currentPlayer.agent = null;
     addReaction(currentPlayer, currentPlayer.lastReport, [line], FAN.contract, {});
@@ -37,7 +46,14 @@ $("tab-money").addEventListener("click", async (event) => {
     const years = Number(event.target.dataset.years);
     const item = SHOP_ITEMS.find((i) => i.id === hire);
     const fee = serviceFee(currentPlayer, item, years);
-    if (!(await askConfirm({ title: `${item.name}와 ${years}년 계약할까요?`, text: `해마다 ${fmtMoney(fee)}씩 나가요 (올해 분은 지금 결제).`, ok: `${years}년 계약하기` }))) return;
+    if (
+      !(await askConfirm({
+        title: `${item.name}와 ${years}년 계약할까요?`,
+        text: `해마다 ${fmtMoney(fee)}씩 나가요 (올해 분은 지금 결제).`,
+        ok: `${years}년 계약하기`,
+      }))
+    )
+      return;
     if (hireService(currentPlayer, hire, years)) {
       const line = `${currentPlayer.name}, ${item.name}와 ${years}년 계약… 몸 관리에 진심`;
       addReaction(currentPlayer, currentPlayer.lastReport, [line], FAN.shopping, { item: item.name });

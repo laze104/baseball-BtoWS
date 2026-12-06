@@ -93,7 +93,7 @@ function choiceBigMoments(player, choice, option, news, awardsBefore) {
     let box = null;
     try {
       const nem = choice.opp ? (choice.opp.nemId ? (player.nemeses || []).find((n) => n.id === choice.opp.nemId) : null) : clutchNemesis(player, choice.side);
-      pbp = legendCommentary(player, choice, buildPbp(player, choice, option.id, ok, nem), ok); // 명예의 전당 해설 (living.js)
+      pbp = choice.playLog ? choice.playLog.slice() : legendCommentary(player, choice, buildPbp(player, choice, option.id, ok, nem), ok); // 직접 승부 기록 (clutch-play.js) 아니면 명예의 전당 해설 (living.js)
       box = buildBoxScore(player, choice, option.id, ok); // 박스스코어 (boxscore.js)
       news.push(...clutchNemesisResult(player, nem, ok, choice));
       saveHighlight(player, choice, ok, title, pbp, box);

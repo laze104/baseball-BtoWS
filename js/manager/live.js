@@ -100,7 +100,15 @@ function mgrLiveRun(L) {
         L.close = null;
       } else return "rev";
     }
-    if (!L.end && L.outs >= 3) mgrLiveEndHalf(L);
+    if (L.pro) {
+      // 항의·벤치클리어링 시비 (protest.js). 코치가 맡았거나 감독이 퇴장당했으면 코치가 정리
+      if (L.auto) mgrProAuto(L);
+      else return "pro";
+    }
+    if (!L.end && L.outs >= 3) {
+      mgrLiveEndHalf(L);
+      mgrProPayback(L); // protest.js: 보복구 예고했으면 이번 수비 이닝 첫 타자
+    }
     if (L.end) return null;
     const need = mgrLiveNeed(L);
     if (need) return need;
@@ -163,6 +171,11 @@ function mgrLivePA(L, o) {
   const pit = def.pit;
   const B = MGR_SIM_LEVEL.bat;
   const P = MGR_SIM_LEVEL.pit;
+  if (L.fire > 0 && off === L[L.me]) {
+    // 항의·벤클로 달아오른 우리 타자 (protest.js)
+    L.fire--;
+    o = { ...o, hit: (o.hit || 1) * MGR_PRO.fireHit, k: (o.k || 1) * MGR_PRO.fireK };
+  }
   const c = bat.c - (o.cold || 0);
   const pw = bat.pw - (o.cold || 0);
   const t = Math.max(0, (def.pc - mgrLiveLimit(pit)) / 25); // 한계 투구 수를 넘기면 맞기 시작함
@@ -202,6 +215,7 @@ function mgrLivePA(L, o) {
   const txt = mgrLiveEvent(L, ev, bat, o);
   const n = mgrLiveLine(L, bat, txt, before, MGR_LIVE_HITS.includes(ev));
   if (!L.end && empty) mgrLiveClose(L, ev, bat, outs0);
+  if (!L.close) mgrProRoll(L, ev, bat, txt); // protest.js: 빈볼·판정 시비
   return { ev, txt, n, bat };
 }
 
@@ -255,7 +269,10 @@ function mgrLiveReview(L, coach) {
   const who = coach ? "코치진이 " : "";
   if (!c.wrong) {
     L.log.push({ t: `📺 ${who}비디오 판독 신청 → 원심 유지`, i: 1 });
-    if (!coach) L.ops.push(`${mgrLiveHalfName(L)} 판독 실패`);
+    if (!coach) {
+      L.ops.push(`${mgrLiveHalfName(L)} 판독 실패`);
+      if (Math.random() < 0.5) mgrProAfterReview(L, c); // protest.js: 항의할지 (반은 그냥 넘어감)
+    }
     return;
   }
   L.revOk++;
@@ -601,6 +618,7 @@ function mgrLiveRevAsk(mgr, L) {
 
 function mgrLiveAsk(mgr, L, kind) {
   if (kind === "rev") return mgrLiveRevAsk(mgr, L);
+  if (kind === "pro") return mgrProAsk(mgr, L); // protest.js
   const off = mgrLiveOff(L);
   const def = mgrLiveDef(L);
   const bat = off.lu[off.bi % off.lu.length];
@@ -681,6 +699,7 @@ function mgrLiveApply(L, opt) {
   let o = {};
   let label = "";
   let ph = null;
+  if (/^(pro|bc)_/.test(opt)) return mgrProApply(L, opt); // protest.js
   if (opt === "rv" || opt === "rvno") {
     if (opt === "rv") mgrLiveReview(L, false);
     else L.log.push({ t: "📺 판독 신청 안 함. 원심대로 가요", i: 1 });
@@ -747,7 +766,7 @@ function mgrLiveApply(L, opt) {
 MGR_HANDLERS.live = (mgr, item, opt) => {
   const L = item.data.L;
   L.log = [];
-  if (item.data.kind !== "rev") {
+  if (item.data.kind !== "rev" && item.data.kind !== "pro") {
     L.asks++;
     L.half = L.inn * 2 + (L.top ? 0 : 1);
   }
@@ -791,6 +810,8 @@ function mgrLiveFinish(mgr, L) {
   const tried = L.ok[0] + L.ok[1];
   if (tried) text += ` 감독 작전 ${tried}번 중 ${L.ok[0]}번이 통했어요.`;
   if (L.revUsed) text += ` 📺 비디오 판독 ${L.revUsed}번 중 ${L.revOk}번 번복.`;
+  const disc = mgrProFinish(mgr, L, my); // protest.js: 퇴장·벤클 징계
+  if (disc.length) text += ` ⚖️ ${disc.join(" ")}`;
   if (L.ops.length) text += ` (${L.ops.slice(-4).join(" / ")})`;
   return { title: win ? "승리" : "패배", text, tone: win ? "good" : "bad" };
 }

@@ -48,6 +48,7 @@ function halfBreak(player, ctx, half) {
     matchupPreview(player, ctx); // matchup.js
   }
   if (half === 0) streakBreak(player, ctx); // streak.js
+  if (half === 1 && !hurt) duelBreak(player, ctx); // 라이벌 결전 (duel.js)
 }
 
 // 시즌 끝 (runSeason 마지막)
@@ -84,6 +85,7 @@ function afterSeason(player, report) {
 
   // 카드·등번호·응원가·세레머니
   cardSeason(player, report); // 서포트 카드 이벤트·광고·여론 (cards.js)
+  endorseSeason(player, report); // 광고 계약·에이전트 사고 (endorse.js)
   numberSeason(player, report); // 팀 옮기면 등번호 (fanfare.js)
   chantSeason(player, report); // 응원가 버전 업 (fanfare.js)
   ceremonySeason(player, report); // 마일스톤 세레머니 (ceremony.js)
@@ -131,6 +133,10 @@ const SIDE_CHOICE_KEYS = [
   "transfer",
   "hlVideo",
   "rivalHs",
+  "duel",
+  "cf",
+  "cfAgent",
+  "agentTrouble",
 ];
 function resolveSideChoice(player, choice, option) {
   switch (choice.key) {
@@ -191,6 +197,13 @@ function resolveSideChoice(player, choice, option) {
       return resolveHlVideo(player, choice, option);
     case "rivalHs":
       return resolveRivalHs(player, choice, option);
+    case "duel":
+      return resolveDuel(player, choice, option); // 라이벌 결전 (duel.js)
+    case "cf":
+    case "cfAgent":
+      return resolveCf(player, choice, option); // 광고 계약 (endorse.js)
+    case "agentTrouble":
+      return resolveAgentTrouble(player, choice, option); // 에이전트 사고 (endorse.js)
   }
   return [];
 }
@@ -222,6 +235,8 @@ function sidePool(key, option, player) {
   if (key === "routineMake" || key === "jinx") return jinxPool(player, key);
   if (key === "extension") return extensionPool(player);
   if (key === "compPicked") return compPool(player);
+  if (key === "duel") return { win: FAN.duelWin, boast: FAN.duelBoast, lose: FAN.duelLose, shame: FAN.duelShame }[player.lastDuel] || FAN.good;
+  if (key === "cf" || key === "cfAgent" || key === "agentTrouble") return endorsePool(player, key, id); // endorse.js
   return null;
 }
 

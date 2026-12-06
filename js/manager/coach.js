@@ -63,7 +63,7 @@ function mgrCoachInit(mgr, team) {
 // 코치 보정 세기: 능력 60 = 0, 80 = +1, 40 = -1
 function mgrCoachK(team, role) {
   const c = team.coaches && team.coaches[role];
-  return c ? (c.abil - 60) / 20 : 0;
+  return c ? (c.abil - 60) / 20 + mgrPhilFit(team, c) : 0; // philosophy.js: 육성 철학이 맞는 코치는 조금 더
 }
 
 // team-sim.js mgrMod 에 더하는 컨디션 보정
@@ -164,6 +164,7 @@ function mgrCoachWinter(mgr) {
   }
   pool.sort((a, b) => b.abil - a.abil);
   mgr.coachPool = pool.slice(0, MGR_COACH.pool + 2);
+  mgrPhilPool(mgr); // philosophy.js: 철학 맞는 후보 채움
   if (mgr.season && mgr.season.off) mgr.season.off.coach = MGR_COACH.winter;
   return lines;
 }
@@ -196,13 +197,15 @@ function mgrCoachHire(mgr, idx) {
   const role = c.role;
   const old = my.coaches[role];
   // 비싼(능력 좋은) 코치일수록 단장이 망설임. 리빌딩 구단은 2군 감독엔 돈을 씀
-  const chance = clamp(0.95 - Math.max(0, c.abil - 62) * 0.03 + (mgr.trust - 50) / 120 + (my.gm === "rebuild" && role === "farm" ? 0.15 : 0), 0.2, 0.95);
+  const fit = mgr.phil && mgrCoachSty(c) === mgr.phil ? 0.1 : 0; // philosophy.js: 철학이 맞으면 오고 싶어함
+  const chance = clamp(0.95 - Math.max(0, c.abil - 62) * 0.03 + (mgr.trust - 50) / 120 + (my.gm === "rebuild" && role === "farm" ? 0.15 : 0) + fit, 0.2, 0.95);
   if (Math.random() >= chance) {
     c.no = true;
     return { ok: false, text: `단장: "${c.name} 코치는 몸값이 너무 셉니다. 지금 ${MGR_COACH_ROLES[role].name}로 가 봅시다."` };
   }
   mgr.coachPool.splice(idx, 1);
   my.coaches[role] = { name: c.name, age: c.age, abil: c.abil, bio: c.bio, y: mgr.year };
+  if (c.sty) my.coaches[role].sty = c.sty;
   const text = `${MGR_COACH_ROLES[role].name}에 ${mgrJ(c.name, "을")} 앉혔어요 (${c.bio}). ${old.name} 코치는 팀을 떠났어요.`;
   mgrMail(mgr, `${MGR_COACH_ROLES[role].name} ${c.name} 선임`, text, "front");
   return { ok: true, text };
