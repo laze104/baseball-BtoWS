@@ -364,6 +364,7 @@ function mgrMonthPrep(mgr) {
           );
       }
     }
+    if (my) mgrFrnTmpMonth(mgr, team, notes); // frn-temp.js: 부상 대체 외국인
     if (!my || mgr.auto) {
       const moved = mgrAutoRoster(mgr, team);
       if (my) notes.push(...moved.map((n) => `📋 ${n} (코치진)`));
@@ -406,7 +407,7 @@ function mgrPlayMonth(mgr) {
     for (const [h, a] of mgrPairs(d)) {
       const home = teams[h];
       const away = teams[a];
-      const p = clamp(mgrLog5(pct[home.name], pct[away.name]) + 0.02, 0.1, 0.9);
+      const p = clamp(mgrLog5(pct[home.name], pct[away.name]) + 0.02 + mgrDrEdge(mgr, home, away), 0.1, 0.9); // dataroom.js: 전력분석
       const mine = home.name === mgr.team || away.name === mgr.team;
       home.log += "?";
       away.log += "?";
@@ -487,12 +488,16 @@ function mgrCloseMonth(mgr) {
     mgrMonthReport(mgr, month, w, games - w); // people.js: 기분, 신뢰도, 기사, 다음 결정거리
     const ph = mgrPhilMonth(mgr, w, games - w); // philosophy.js
     if (ph && mgr.report) mgr.report.lines.push(ph);
+    const dr = mgrDrClose(mgr); // dataroom.js: 집중 분석 상대 결과
+    if (dr && mgr.report) mgr.report.lines.push(dr);
+    mgrOwnerMonth(mgr); // owner.js: 모기업·구단주 일
   }
   mgrBanMonth(mgr); // dugout.js: 출장정지 한 달 끝
   if (mgr.team && S.mi < 5) mgrIncidentRoll(mgr); // dugout.js: 사건사고
   if (mgr.team) mgrCaptainSlump(mgr); // dugout.js: 6월 주장 부담
   S.mi++;
   if (mgr.team) mgrRainAsks(mgr); // dugout.js: 장마 전·9월 전 방침
+  if (mgr.team) mgrDrMonth(mgr); // dataroom.js: 다음 달 상대 리포트
   S.played = false;
   S.month = null;
   if (S.mi <= MGR_TRADE.deadline + 1) mgrAiTrade(mgr, 0.25); // trade.js: 7월이 끝날 때까지 다른 구단끼리 트레이드

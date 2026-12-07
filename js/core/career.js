@@ -740,6 +740,7 @@ function retirePlayer(player) {
     banned: !!player.banned, // 감독 후보·레전드로 다시 나옴 (living.js)
     position: player.position, // 아래 둘은 감독 모드 인생 2막에서 씀 (manager/legacy.js)
     rivalName: (player.rival && player.rival.name) || "",
+    look: player.look || undefined, // 도트 얼굴 (avatar.js). 인생 2막 감독 얼굴로 이어짐
   };
   entry.score = entry.MVP * 10 + entry.champs * 5 + entry.WAR;
   // 랭킹에서 눌러 볼 수 있게 시즌별 기록도 같이 저장함 (용량 아끼려고 필요한 것만)

@@ -46,7 +46,9 @@ function mgrSpotRow(spot, cls, p, head, tail, sub) {
     if (!p.bat && p.fat >= 55) flags.push("지침");
     if (p.rest) flags.push("쉬는 중");
   }
-  const who = p ? `${p.name} <small>${[p.pos, mgrOvr(p), ...flags].join(" · ")}</small>` : `<small>비어 있음</small>`;
+  const who = p
+    ? `${mgrCur ? mgrFaceImg(p, mgrMy(mgrCur)) : ""}${p.name} <small>${[p.pos, mgrOvr(p), ...flags].join(" · ")}</small>`
+    : `<small>비어 있음</small>`;
   return `<div class="spot ${cls}${mgrSpot === spot ? " picked" : ""}" data-spot="${spot}"><span class="grip" title="끌어서 옮기기">⠿</span>${head}<span class="who" data-act="spot" data-s="${spot}">${who}</span>${tail}${
     sub ? `<small class="sub">${sub}</small>` : ""
   }</div>`;
@@ -154,8 +156,15 @@ MGR_ACTS.lineTab = (mgr, d) => {
 };
 MGR_ACTS.coach = (mgr) => {
   mgrSpot = "";
-  mgrCoachLineup(mgrMy(mgr));
-  mgrNote = { title: "코치 추천 라인업", text: "코치진이 지금 1군 선수로 타순, 투수 보직, 벤치 역할을 새로 짰어요.", tone: "" };
+  const my = mgrMy(mgr);
+  // 1군이 넘치면 코치 추천이 말소까지 해 줌 (안내 문구가 '코치 추천'을 누르라고 해서)
+  const moved = [];
+  if (my && mgrActive(my).length > mgrActiveLimit(mgr)) moved.push(...mgrAutoRoster(mgr, my));
+  // 타자나 투수가 모자라서 못 짜면 2군에서 올림 (꽉 찼으면 남는 쪽 말소)
+  if (my && ["camp", "season", "break", "post"].includes(mgr.phase)) moved.push(...mgrCoachMix(mgr, my));
+  mgrCoachLineup(my);
+  const more = moved.length ? ` 엔트리도 손봤어요: ${moved.join(", ")}.` : "";
+  mgrNote = { title: "코치 추천 라인업", text: `코치진이 지금 1군 선수로 타순, 투수 보직, 벤치 역할을 새로 짰어요.${more}`, tone: "" };
 };
 MGR_ACTS.auto = (mgr) => {
   mgr.auto = !mgr.auto;

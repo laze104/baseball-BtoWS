@@ -11,7 +11,7 @@ function showAchievements(box) {
     html += `<h4>${g}</h4><ul class="ach">`;
     for (const a of ACHIEVEMENTS.filter((x) => x.group === g)) {
       const info = got[a.id];
-      html += `<li class="${info ? "on" : ""}"><b>${info ? "🏅" : "🔒"} ${a.name}</b><small>${a.desc}</small>${info ? `<small class="by">${info.year}년 · ${info.by}</small>` : ""}</li>`;
+      html += `<li class="${info ? "on" : ""}"><b>${pxIcon(info ? ACH_GROUP_ICON[a.group] || "medalG" : "lock")} ${a.name}</b><small>${a.desc}</small>${info ? `<small class="by">${info.year}년 · ${info.by}</small>` : ""}</li>`;
     }
     html += "</ul>";
   }
@@ -36,7 +36,7 @@ function showRetired(player) {
     Object.entries(player.awards)
       .map(([k, v]) => `${k} ${v}회`)
       .join(", ") || "없음";
-  let html = `<h2>${player.name} 은퇴</h2>
+  let html = `${player.banned ? "" : sceneHtml()}<h2>${player.name} 은퇴</h2>
     <p>${player.school} 출신 · ${gameYear(player)}년 ${koreanAge(player.age)}세 은퇴 · 최고 OVR ${player.bestOvr}</p>
     <p>통산 WAR <b>${t.WAR}</b> · 모은 재산 <b>${fmtMoney(player.money)}</b> · FA로 번 돈 <b>${player.faDeals ? `${fmtMoney(player.faEarned)} (${player.faDeals}번 계약)` : "없음"}</b>${player.agentFees ? ` · 에이전트 수수료 ${fmtMoney(player.agentFees)}` : ""}</p>
     ${player.nickname ? `<p>별명: '${player.nickname}' · 팬 여론 ${fameLabel(player.fame || 0)}</p>` : ""}
@@ -47,6 +47,7 @@ function showRetired(player) {
   html += `<p>수상: ${awardList}</p>`;
   html += `<details class="retire-record" open><summary>📊 시즌별·통산 기록</summary>${recordHtml(player)}</details>`;
   $("retire-summary").innerHTML = html;
+  paintScene($("retire-summary"), "retire", sceneWho(player)); // 은퇴식 컷신 (pixel-scene.js)
   $("mgr-legacy-btn").hidden = !!player.banned; // 영구 제명이면 지도자 못 함
 
   const ranking = loadRanking();

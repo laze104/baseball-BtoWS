@@ -28,7 +28,7 @@ function mgrTags(team, p, own) {
   const t = [];
   const role = mgrRole(team, p);
   if (role) t.push(`<span class="star">${role}</span>`);
-  if (p.frn) t.push(`<span>${p.frn === 2 ? "아시아쿼터" : "외국인"}</span>`);
+  if (p.frn) t.push(`<span>${p.tmp ? "부상 대체 " : ""}${p.frn === 2 ? "아시아쿼터" : "외국인"}</span>`);
   if (p.ys) t.push("<span>육성</span>");
   if (team.cap === p.id) t.push(`<span class="good">🅲 주장</span>`);
   if (p.ban) t.push(`<span class="bad">⚖️ 출장정지 ${p.ban}달</span>`);
@@ -55,7 +55,8 @@ function mgrShortLine(p) {
 // 펼쳤을 때 나오는 상세: 능력치(내 선수만), 계약, 시즌별 기록
 function mgrPlayerDetail(mgr, p, own) {
   const names = p.bat ? BATTER_STATS : PITCHER_STATS;
-  let html = "";
+  const home = mgrTeams(mgr).find((t) => t.players.includes(p));
+  let html = mgrFaceImg(p, home, "big"); // 도트 얼굴 (avatar.js)
   if (own) {
     html += `<ul class="stats">${Object.keys(names)
       .map((k) => `<li><span>${names[k]}</span><div class="bar" style="--v:${p.stats[k]}"></div><b>${p.stats[k]}</b></li>`)
@@ -415,6 +416,7 @@ MGR_TABS.front = (mgr) => {
     <li>💰 선수단 연봉 (상위 40명, 외국인 제외): <b>${fmtMoney(pay)}</b> / 구단 예산 ${fmtMoney(my.budget)} <small>(${mgrCapYear(mgr)} 샐러리캡 ${fmtMoney(mgrCap(mgrCapYear(mgr)))})</small></li>
     <li>👥 선수단 ${my.players.length}명 <small>(시즌 시작 전에 ${MGR_RULES.squad}명으로 정리돼요)</small></li>
   </ul>`;
+  html += mgrOwnerHtml(mgr, my); // manager-owner.js: 모기업·구단주·데이터실
 
   if (mgr.phase === "offseason" && S.off) {
     const left = S.off.req;

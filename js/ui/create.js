@@ -55,3 +55,36 @@ $("deck-box").addEventListener("change", (event) => {
   $("deck-count").textContent = pickedDeck().length;
 });
 renderDeckPicker();
+
+// ---------------------------------------------
+// 생김새 (avatar.js). 처음 얼굴은 시각으로 정함 (Math.random 안 씀)
+// ---------------------------------------------
+const LOOK_LABEL = { skin: "피부", hair: "머리", hc: "머리색", eye: "눈", mouth: "입" };
+let lookNow = avLook({ name: String(Date.now()), school: "" });
+
+function drawLookPreview() {
+  avBust($("look-canvas"), lookNow, 18, avUni(schoolSelect.value));
+}
+
+function renderLookPicker() {
+  $("look-sels").innerHTML = Object.keys(AV_OPTS)
+    .filter((k) => k !== "beard") // 수염은 외국인만이라 안 고름
+    .map(
+      (k) =>
+        `<label>${LOOK_LABEL[k]}<select data-look="${k}">${AV_OPTS[k].map((t, i) => `<option value="${i}"${lookNow[k] === i ? " selected" : ""}>${t}</option>`).join("")}</select></label>`,
+    )
+    .join("");
+  drawLookPreview();
+}
+$("look-sels").addEventListener("change", (event) => {
+  const k = event.target.dataset.look;
+  if (!k) return;
+  lookNow = { ...lookNow, [k]: Number(event.target.value) };
+  drawLookPreview();
+});
+$("look-rand").addEventListener("click", () => {
+  lookNow = avRandomLook();
+  renderLookPicker();
+});
+schoolSelect.addEventListener("change", drawLookPreview);
+renderLookPicker();

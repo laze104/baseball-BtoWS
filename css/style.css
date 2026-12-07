@@ -32,6 +32,7 @@
    26. 오른쪽 피드 (PC)
    27. 감독 모드 (manager-*.js)
    27-2. v1.14 직접 승부 미니게임, 라이벌, 드래프트 룸, 육성 철학
+   27-3. v1.15 도트 캐릭터·구장·컷신·아이콘, 전력분석, 모기업
    28. 화면 크기별: 폰
    29. 화면 크기별: 태블릿
    30. 화면 크기별: PC 3단 (왼쪽 메뉴 · 가운데 · 오른쪽 피드)
@@ -1818,6 +1819,177 @@ form label.school-field select {
   display: block;
   color: #666;
   font-size: 12px;
+}
+/* v1.15c 기사 대표 사진 (news-photo.js) · 포털 목록 */
+.article .a-img,
+.mp-back .a-img {
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 4px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  background: #dfe3e8;
+}
+.a-head b {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.article.a-top summary {
+  flex-direction: column;
+  align-items: stretch;
+}
+.article.a-top .a-img {
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+.article.a-top .a-head b {
+  font-size: 17px;
+}
+.article[open] summary .a-img {
+  display: none;
+}
+.a-fig {
+  margin: 10px 0;
+  max-width: 560px;
+}
+.a-pic,
+.mp-pic,
+.post-pic {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: 4px;
+}
+.a-fig figcaption {
+  color: #666;
+  font-size: 12px;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+.post-pic {
+  max-width: 400px;
+  margin: 6px 0;
+}
+.post-rec {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0 2px;
+}
+.post-rec span {
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.post-rec b {
+  color: #d31900;
+}
+.b-tabs {
+  display: flex;
+  gap: 2px;
+  background: #f3f3f3;
+  padding: 4px 8px 0;
+  font-size: 12px;
+}
+.b-tabs span {
+  padding: 4px 10px;
+  color: #666;
+}
+.b-tabs span.on {
+  background: #fff;
+  color: #222;
+  font-weight: bold;
+  border-radius: 4px 4px 0 0;
+}
+.b-list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  table-layout: fixed;
+}
+.b-list th {
+  background: #fafafa;
+  color: #666;
+  font-weight: normal;
+  font-size: 12px;
+  padding: 5px 4px;
+  border-bottom: 1px solid #ddd;
+}
+.b-list th:nth-child(1) {
+  width: 56px;
+}
+.b-list th:nth-child(2) {
+  width: auto;
+}
+.b-list th:nth-child(3) {
+  width: 92px;
+}
+.b-list th:nth-child(4),
+.b-list th:nth-child(5) {
+  width: 44px;
+}
+.b-list td {
+  padding: 6px 4px;
+  border-bottom: 1px solid #eee;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.b-list .b-no,
+.b-list .b-n {
+  text-align: center;
+  color: #888;
+  font-size: 12px;
+}
+.b-list .b-w {
+  font-size: 12px;
+}
+.b-list .b-t {
+  text-align: left;
+}
+.b-list tr.on {
+  background: #eef2ff;
+  font-weight: bold;
+}
+.b-c {
+  color: #d31900;
+  font-size: 12px;
+}
+.b-head {
+  display: inline-block;
+  font-size: 11px;
+  color: #2b5ec7;
+  border: 1px solid #c9d6f5;
+  border-radius: 3px;
+  padding: 0 4px;
+  margin-right: 4px;
+  font-weight: normal;
+}
+.b-hot {
+  color: #e6a100;
+  margin-right: 3px;
+}
+.b-pic {
+  margin-right: 3px;
+  font-size: 12px;
+}
+@media (max-width: 520px) {
+  .b-list th:nth-child(1),
+  .b-list td:nth-child(1),
+  .b-list th:nth-child(4),
+  .b-list td:nth-child(4) {
+    display: none;
+  }
+  .b-list th:nth-child(3) {
+    width: 76px;
+  }
 }
 /* 커뮤형 게시판 */
 .board.fm .board-title {
@@ -4008,6 +4180,58 @@ p.warn {
   width: auto;
   margin: 0;
 }
+/* 비디오 판독 리플레이 (manager-replay.js) */
+.mgr-replay {
+  margin: 8px 0;
+  max-width: 480px;
+}
+.mgr-replay canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  background: #000;
+}
+.mgr-replay small {
+  display: block;
+  color: var(--soft2);
+  font-size: 12px;
+  margin-top: 3px;
+}
+figure.mp-photo {
+  margin: 0 0 10px;
+  max-width: 600px;
+  min-height: 0;
+  background: #222;
+}
+figure.mp-photo figcaption {
+  background: rgba(0, 0, 0, 0.65);
+  color: #f2ede1;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.mp-back li[data-act] {
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+}
+.mp-back li[data-act]:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.mp-back .a-img {
+  width: 80px;
+  height: 45px;
+}
+.mp-bh {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mp-bh small {
+  color: var(--soft2);
+  font-size: 11px;
+}
 .pot {
   color: var(--gold2);
   white-space: nowrap;
@@ -4411,8 +4635,8 @@ p.warn {
   position: absolute;
   left: 34%;
   width: 32%;
-  top: 70%;
-  height: 22%;
+  top: 62%;
+  height: 26%;
   border: 2px dashed rgba(255, 255, 255, 0.55);
   border-radius: 4px;
 }
@@ -4420,7 +4644,7 @@ p.warn {
   position: absolute;
   left: 20%;
   right: 20%;
-  top: 86%;
+  top: 94%;
   height: 3px;
   background: var(--gold);
 }
@@ -4566,6 +4790,331 @@ p.warn {
 }
 .mgr-phil-tag.bad {
   color: var(--bad);
+}
+
+/* ========== 27-3. v1.15: 도트 캐릭터, 구장 배경, 컷신, 도트 아이콘, 전력분석, 모기업 ========== */
+canvas.av,
+.av-img,
+.px-scene,
+.cp-park,
+.cp-mound,
+.cp-box,
+.px-ico {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+/* 선수 화면 머리글 얼굴 */
+#player-header canvas.av-head {
+  float: right;
+  width: 84px;
+  height: 84px;
+  margin: 8px 0 6px 12px;
+  border-radius: 12px;
+  border: 2px solid rgba(240, 184, 60, 0.45);
+  background: var(--raise);
+}
+/* 만들기 화면 생김새 */
+#look-box {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 8px 12px;
+  align-items: start;
+  margin: 6px 0 12px;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel2);
+}
+#look-canvas {
+  width: 96px;
+  height: 96px;
+  border-radius: 10px;
+  background: var(--raise);
+  image-rendering: pixelated;
+}
+#look-sels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 4px 8px;
+}
+#create-form #look-sels label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+#look-sels select {
+  margin-top: 2px;
+  padding: 4px 6px;
+  font-size: 13px;
+}
+#look-rand {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 6px;
+  font-size: 13px;
+}
+/* 감독 외모 고르기 (v1.16, manager-start.js) */
+.mgr-look {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 8px 12px;
+  align-items: start;
+  margin: 6px 0 12px;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel2);
+}
+#mgr-look-canvas {
+  width: 96px;
+  height: 96px;
+  border-radius: 10px;
+  background: var(--raise);
+  image-rendering: pixelated;
+}
+.mgr-look-sels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 4px 8px;
+}
+.mgr-look-sels label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.mgr-look-sels select {
+  width: 100%;
+  margin-top: 2px;
+  padding: 4px 6px;
+  font-size: 13px;
+}
+.mgr-look-sels button {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 6px;
+  font-size: 13px;
+}
+/* 컷신 */
+.px-scene {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 320 / 168;
+  height: auto;
+  margin: 0 auto 10px;
+  border-radius: 10px;
+  border: 2px solid rgba(240, 184, 60, 0.4);
+  background: #070b14;
+}
+#retire-summary .px-scene {
+  max-width: 560px;
+}
+/* 도트 아이콘 (수상 칩, 업적 도감) */
+.px-ico {
+  width: 18px;
+  height: 18px;
+  vertical-align: -4px;
+}
+.ach li:not(.on) .px-ico {
+  opacity: 0.6;
+}
+/* 미니게임 v1.15c: ABS 존 칸·도착 자국·피치클락·던질 곳 5x5 */
+.cp-zone {
+  background:
+    linear-gradient(90deg, transparent 33%, rgba(255, 255, 255, 0.18) 33% 34%, transparent 34% 66%, rgba(255, 255, 255, 0.18) 66% 67%, transparent 67%),
+    linear-gradient(180deg, transparent 33%, rgba(255, 255, 255, 0.18) 33% 34%, transparent 34% 66%, rgba(255, 255, 255, 0.18) 66% 67%, transparent 67%);
+}
+.cp-mark {
+  position: absolute;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--gold2);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.cp-clock {
+  margin-left: auto;
+  font-weight: 800;
+  color: var(--soft);
+}
+.cp-clock.low {
+  color: var(--bad);
+}
+.cp-target {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.cp-side {
+  font-size: 12px;
+  color: var(--muted);
+  writing-mode: vertical-rl;
+}
+.cp-cells {
+  display: grid;
+  grid-template-columns: repeat(5, 40px);
+  grid-template-rows: repeat(5, 34px);
+  gap: 3px;
+}
+.cp-cell {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 5px;
+  background: var(--raise2);
+  border: 1px dashed var(--line);
+}
+.cp-cell.z {
+  background: var(--raise);
+  border: 1px solid var(--line);
+}
+.cp-cell.on {
+  background: var(--gold-bg);
+  border-color: var(--gold);
+}
+.cp-field.pit {
+  height: 170px;
+}
+/* 미니게임 도트 장면 */
+.cp-park {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.55;
+}
+.cp-mound {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 32px;
+  height: 52px;
+  transform: translateX(-50%);
+}
+.cp-box {
+  position: absolute;
+  left: 7%;
+  bottom: 2px;
+  width: 64px;
+  height: 104px;
+}
+.cp-box.lefty {
+  left: auto;
+  right: 7%;
+}
+.cp-zone,
+.cp-plate,
+.cp-ball,
+.cp-tag {
+  z-index: 1;
+}
+/* 감독 모드 얼굴 */
+.av-img {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--raise);
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.av-img.big {
+  width: 72px;
+  height: 72px;
+  float: right;
+  margin: 0 0 6px 10px;
+  border: 2px solid rgba(240, 184, 60, 0.4);
+}
+@media (max-width: 759px) {
+  .av-img.big {
+    width: 56px;
+    height: 56px;
+  }
+  #player-header canvas.av-head {
+    width: 64px;
+    height: 64px;
+  }
+}
+.av-img.mid {
+  width: 44px;
+  height: 44px;
+}
+.mgr-park {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 480 / 120;
+  border-radius: 10px;
+  margin: 6px 0 8px;
+}
+.mgr-dr,
+.mgr-own {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel2);
+}
+.mgr-dr h3,
+.mgr-own h3 {
+  margin: 0 0 6px;
+}
+.mgr-dr ul,
+.mgr-own ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.mgr-dr li,
+.mgr-own li {
+  margin: 3px 0;
+}
+.mgr-dr .dr-sel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 6px 10px;
+  margin-top: 8px;
+}
+.mgr-dr .dr-sel label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  margin: 0;
+  font-size: 13px;
+}
+.mgr-dr .conf {
+  color: var(--muted);
+  font-size: 12px;
+}
+.mgr-own .biz {
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
+  height: 46px;
+  margin: 6px 0;
+}
+.mgr-own .biz i {
+  flex: 1;
+  max-width: 26px;
+  background: var(--blue);
+  border-radius: 3px 3px 0 0;
+  min-height: 3px;
+}
+.mgr-own .biz i.low {
+  background: var(--bad);
+}
+.mgr-own .biz i.high {
+  background: var(--good);
 }
 
 /* ========== 28. 화면 크기별: 폰 ========== */

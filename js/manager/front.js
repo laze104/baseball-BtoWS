@@ -179,6 +179,8 @@ function mgrSwapForeign(mgr, team, old) {
   const taken = new Set([...mgrTeams(mgr).flatMap((t) => t.players.map((p) => p.name)), ...mgrFrnGone(mgr, team)]);
   // 총액에는 남은 외국인 연봉 + 시즌 중이면 나간 선수한테 이미 준 몫까지 들어감
   const paid = mid ? Math.round((old.sal * S.mi) / 6) : 0;
+  const tmp = mgrFrnTmpOf(team, old); // 부상 대체로 와 있던 선수도 같이 나감 (frn-temp.js)
+  if (tmp) mgrFrnTmpLeave(mgr, team, tmp);
   const room = old.frn === 1 ? MGR_FRN_CAP.total - (mgrFrnTotal(team) - old.sal) - paid : Infinity;
   const cands = [];
   for (let i = 0; i < MGR_FRN_MARKET.cands; i++) cands.push(mgrFrnCand(mgr, old, taken, mid));
@@ -217,6 +219,7 @@ function mgrRequestForeign(mgr, pid) {
   const my = mgrMy(mgr);
   const p = mgrFind(my, pid);
   if (!p || !p.frn) return { ok: false, text: "외국인 선수가 아니에요." };
+  if (p.tmp) return { ok: false, text: "부상 대체 선수는 원래 선수가 돌아오면 같이 정해요." };
   if ((S.fask || []).includes(p.id)) return { ok: false, text: "이번 시즌엔 이미 단장이 한 번 거절한 선수예요." };
   // 성적이 나쁠수록, 단장이 감독을 믿을수록 잘 들어줌. 캠프 땐 기록이 없어서 능력만 봄
   const l = p.line;
@@ -535,6 +538,8 @@ Object.assign(MGR_HANDLERS, {
         return { title: "교체 거절", text: '단장: "대체 선수 시장에 마땅한 선수가 없습니다. 지금 선수로 갑시다."', tone: "bad" };
       }
       const text = mgrSwapForeign(mgr, my, old);
+      // 다친 선수 대신 온 새 외국인은 바로 1군이라 엔트리가 넘칠 수 있음 → 넘치면 코치가 말소 (v1.15b)
+      if (mgr.auto || mgrActive(my).length > mgrActiveLimit(mgr)) mgrAutoRoster(mgr, my);
       mgrFixLineup(my);
       return { title: "외국인 교체", text: `단장이 움직였어요. ${text}`, tone: "good" };
     }

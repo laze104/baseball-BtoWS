@@ -42,6 +42,7 @@ function mgrLoad() {
     mgrSeedHist(mgr);
     mgrSave(mgr);
   }
+  mgrAliasSync(mgr); // owner.js: 팔려서 바뀐 구단 이름
   return mgr;
 }
 
@@ -126,9 +127,11 @@ function mgrCreate(info) {
     waiver: [],
     prot: { p20: [], p35: [] },
   };
+  if (info.look) mgr.look = info.look; // 감독 외모 (v1.16, 고른 경우만. 없으면 이름으로)
   mgrNewLeague(mgr); // season.js
   mgrSeedHist(mgr); // offseason.js: 작년 기록 (라인업 칸 숫자)
   if (mgr.legacy) mgrApplyLegacy(mgr); // legacy.js: 라이벌 감독, 옛 동료
   mgrMakeOffers(mgr, true); // front.js
+  mgrAliasSync(mgr); // owner.js: 새 리그라 바뀐 이름 없음
   return mgr;
 }

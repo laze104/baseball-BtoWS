@@ -156,7 +156,7 @@ function showPlayer(player) {
   const yearText = player.cur ? `${gameYear(player)}년 시즌 중` : player.lastReport ? `${gameYear(player)}년 시즌 준비` : `${gameYear(player)}년`;
 
   const fame = player.fame || 0;
-  $("player-header").innerHTML = `
+  $("player-header").innerHTML = `${avCanvasHtml("av-head", 96)}
     <h2>${player.number !== undefined ? `<span class="jersey">${player.number}</span>` : ""}${player.name}${player.nickname ? ` <span class="nick">'${player.nickname}'</span>` : ""} <small>${koreanAge(player.age)}세 · ${player.position} · ${player.hand}</small></h2>
     <p class="stage">${yearText} · ${stageText(player)}<span>💰 ${fmtMoney(player.money)}</span></p>
     <p class="badges"><span class="${fame >= 30 ? "good" : fame <= -10 ? "bad" : ""}">팬 여론 ${fameLabel(fame)} (${fame})</span>${
@@ -164,6 +164,7 @@ function showPlayer(player) {
     }${militaryBadge(player)}${player.married ? "<span>💍 기혼</span>" : player.dating ? "<span>💕 열애 중</span>" : ""}${
       player.kids ? `<span>👶 자녀 ${player.kids}</span>` : ""
     }${player.pet ? "<span>🐶 반려견</span>" : ""}${player.trainee ? "<span>육성선수 출신</span>" : ""}</p>${chantHtml(player)}`;
+  avPaintPlayer($("player-header").querySelector("canvas.av-head"), player); // 도트 캐릭터 (avatar.js)
 
   let card = "";
   const [pos1, pos2] = player.position.split(" 겸 ");
@@ -335,7 +336,14 @@ $("position-panel").addEventListener("click", async (event) => {
   }
   const pos = event.target.dataset.pos;
   if (!pos) return;
-  if (!(await askConfirm({ title: `${currentPlayer.position} → ${pos}(으)로 바꿀까요?`, text: "포지션은 비시즌마다 한 번만 바꿀 수 있어요.", ok: "포지션 바꾸기" }))) return;
+  if (
+    !(await askConfirm({
+      title: `${currentPlayer.position} → ${pos}(으)로 바꿀까요?`,
+      text: "포지션은 비시즌마다 한 번만 바꿀 수 있어요.",
+      ok: "포지션 바꾸기",
+    }))
+  )
+    return;
   const line = changePosition(currentPlayer, pos, false);
   addReaction(currentPlayer, currentPlayer.lastReport, [line], pos === "지명타자" ? FAN.dh : FAN.position, {});
   savePlayer(currentPlayer);

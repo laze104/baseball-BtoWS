@@ -60,6 +60,13 @@
           <input id="number" type="number" min="0" max="99" required />
         </label>
 
+        <!-- 생김새 (avatar.js 로 그림, create.js 가 고르는 칸 채움) -->
+        <div id="look-box">
+          <canvas id="look-canvas" width="96" height="96" aria-hidden="true"></canvas>
+          <div id="look-sels"></div>
+          <button type="button" id="look-rand" class="secondary">🎲 다른 얼굴</button>
+        </div>
+
         <!-- 서포트 카드 (cards.js가 채움) -->
         <div id="deck-box"></div>
 
@@ -85,7 +92,7 @@
         </div>
         <p id="backup-msg" class="small"></p>
       </div>
-      <p id="version">v1.14</p>
+      <p id="version">v1.15.4</p>
     </section>
 
     <!-- 화면 2: 선수 정보와 시즌 진행 (처음엔 숨김) -->
@@ -263,6 +270,7 @@
     <script src="js/data/text.js"></script>
     <script src="js/data/manager-data.js"></script>
     <script src="js/data/real-players.js"></script>
+    <script src="js/data/uniforms.js"></script>
 
     <script src="js/core/real.js"></script>
     <script src="js/core/sim.js"></script>
@@ -346,6 +354,7 @@
     <script src="js/manager/paper.js"></script>
     <script src="js/manager/pundit.js"></script>
     <script src="js/manager/front.js"></script>
+    <script src="js/manager/frn-temp.js"></script>
     <script src="js/manager/offseason.js"></script>
     <script src="js/manager/trade.js"></script>
     <script src="js/manager/develop.js"></script>
@@ -363,7 +372,14 @@
     <script src="js/manager/draft-room.js"></script>
     <script src="js/manager/protest.js"></script>
     <script src="js/manager/philosophy.js"></script>
+    <script src="js/manager/dataroom.js"></script>
+    <script src="js/manager/owner.js"></script>
 
+    <script src="js/ui/avatar.js"></script>
+    <script src="js/ui/pixel-park.js"></script>
+    <script src="js/ui/pixel-scene.js"></script>
+    <script src="js/ui/pixel-icons.js"></script>
+    <script src="js/ui/news-photo.js"></script>
     <script src="js/ui/effects.js"></script>
     <script src="js/ui/dialog.js"></script>
     <script src="js/ui/talk.js"></script>
@@ -395,7 +411,10 @@
     <script src="js/ui/manager-korea.js"></script>
     <script src="js/ui/manager-alerts.js"></script>
     <script src="js/ui/manager-news.js"></script>
+    <script src="js/ui/manager-replay.js"></script>
     <script src="js/ui/manager-club.js"></script>
+    <script src="js/ui/manager-dataroom.js"></script>
+    <script src="js/ui/manager-owner.js"></script>
     <script src="js/ui/main.js"></script>
   </body>
 </html>

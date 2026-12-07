@@ -30,6 +30,8 @@ function mgrLegacyFrom(entry) {
     mvp: entry.MVP || 0,
     retireAge: entry.retireAge,
     retireYear: entry.retireYear || START_YEAR,
+    look: entry.look || null, // 도트 얼굴 (avatar.js). 없으면 이름·학교로
+    school: entry.school || "",
   };
 }
 

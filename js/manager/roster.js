@@ -7,7 +7,7 @@
 // =============================================
 
 const mgrLevel = () => LEAGUES.KBO.level;
-const mgrShort = (team) => (MGR_TEAMS[team] || { short: team }).short;
+const mgrShort = (team) => (mgrAliasMap[team] ? mgrAliasMap[team].short : (MGR_TEAMS[team] || { short: team }).short); // 팔려서 이름 바뀐 구단 (owner.js)
 const mgrTeamOf = (mgr, name) => mgr.league.teams[name];
 const mgrMy = (mgr) => (mgr.team ? mgr.league.teams[mgr.team] : null);
 const mgrFind = (team, id) => team.players.find((p) => p.id === id);
@@ -211,6 +211,8 @@ function mgrRealDeal(mgr, p) {
     }
   }
   const d = mgrDealMap[p.name];
+  // 이름 같은 유망주·육성선수가 스타 계약을 받지 않게 (박건우·김현수 등 동명이인, v1.15c)
+  if (d && (p.ys || mgrOvr(p) < 50)) return;
   if (!d || d.end < mgr.year || d.end - d.yrs + 1 > mgr.year + 1) return;
   p.sal = Math.round((d.total * 10000) / d.yrs / 100) * 100;
   p.rd = 1; // 실제 계약 (새 리그 연봉 맞출 때 안 건드림)
@@ -303,6 +305,41 @@ function mgrAutoRoster(mgr, team) {
     down.lv = 2;
     down.down = mgr.season.mi;
     notes.push(`${down.name} 1군 말소`);
+  }
+  return notes;
+}
+
+// 1군 타자·투수 수가 한쪽으로 쏠려서 라인업·로테이션을 못 짜면 코치가 맞춰 줌 (v1.15b)
+// 타자 10명(선발 9 + 1), 투수 9명(선발 5 + 불펜 4)은 있어야 함. 엔트리가 꽉 찼으면 남는 쪽에서 안 쓰는 선수를 말소
+const MGR_MIX_MIN = { bat: 10, pit: 9 };
+function mgrCoachMix(mgr, team) {
+  const notes = [];
+  const S = mgr.season;
+  const ok2 = (p) => p.lv === 2 && !p.il && !p.ban && !(p.inj >= 1) && !p.rehab && p.down !== S.mi && (!p.ys || mgrYsOpen(mgr));
+  for (let guard = 0; guard < 12; guard++) {
+    const act = mgrActive(team);
+    const bats = act.filter((p) => p.bat).length;
+    const pits = act.length - bats;
+    const needBat = bats < MGR_MIX_MIN.bat ? true : pits < MGR_MIX_MIN.pit ? false : null;
+    if (needBat === null) break;
+    const pool = team.players.filter((p) => ok2(p) && p.bat === needBat);
+    if (!pool.length) break;
+    if (act.length >= mgrActiveLimit(mgr)) {
+      // 남는 쪽이 최소 인원보다 많을 때만 내림
+      if (needBat ? pits <= MGR_MIX_MIN.pit : bats <= MGR_MIX_MIN.bat) break;
+      const used = new Set([...team.lineup.map((s) => s.id), ...team.rot, team.closer, ...team.setup]);
+      let cands = act.filter((p) => p.bat !== needBat && !used.has(p.id) && !p.frn);
+      if (!cands.length) cands = act.filter((p) => p.bat !== needBat && !p.frn);
+      if (!cands.length) break;
+      const down = cands.reduce((a, b) => (mgrOvr(b) < mgrOvr(a) ? b : a));
+      down.lv = 2;
+      down.down = S.mi;
+      notes.push(`${down.name} 1군 말소`);
+    }
+    const up = pool.reduce((a, b) => (mgrOvr(b) > mgrOvr(a) ? b : a));
+    if (up.ys) mgrYsConvert(mgr, team, up);
+    up.lv = 1;
+    notes.push(`${up.name} 1군 등록`);
   }
   return notes;
 }

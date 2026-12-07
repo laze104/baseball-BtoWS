@@ -50,6 +50,7 @@ function seasonBigMoments(report) {
       title: `🏆 ${top}`,
       awards,
       lines: report.allStar && report.allStar.fanPick ? ["올스타 팬 투표 1위!"] : [],
+      scene: awards.some((a) => a.includes("우승") && !a.includes("올스타")) ? "champ" : "", // 우승 헹가래 컷신 (pixel-scene.js)
     });
   }
   // 드래프트 결과도 큰 화면으로
@@ -63,7 +64,7 @@ function seasonBigMoments(report) {
         lines: [`${sp.team} ${sp.round}라운드 지명`, `계약금 ${sp.bonus}`],
       });
     } else if (sp.key === "openingRoster") {
-      list.push({ tone: "gold", kicker: "신인 개막 엔트리", title: "⚾ 바로 1군!", lines: [`${sp.team} 1군에서 프로 데뷔`] });
+      list.push({ tone: "gold", kicker: "신인 개막 엔트리", title: "⚾ 바로 1군!", lines: [`${sp.team} 1군에서 프로 데뷔`], scene: "debut" });
     } else if (sp.key === "trainee") {
       list.unshift({
         tone: "good",
@@ -108,6 +109,7 @@ function choiceBigMoments(player, choice, option, news, awardsBefore) {
       box,
       lines: news.slice(),
       awards: newAwards,
+      scene: ok && /끝내기/.test(choice.situation || "") ? "walkoff" : "", // 끝내기 컷신 (pixel-scene.js)
     });
   } else if (choice.key === "press" && player.lastPress) {
     const acc = player.lastPress;
@@ -199,11 +201,18 @@ function nextBigMoment() {
   if (pbp) body += `<div class="pbp">${pbp.map((l, i) => `<p style="animation-delay:${(i * pbpStep()).toFixed(2)}s">${l}</p>`).join("")}</div>`;
   let after = "";
   if (m.html) body += m.html; // 카운트업·꽃가루 (ceremony.js)
+  // 컷신: 직접 붙인 것 + 1군 콜업은 데뷔 장면 (저장된 알림엔 scene 칸이 없어서 여기서 정함)
+  const scene = m.scene || (/콜업/.test(m.title || "") ? "debut" : "");
+  if (scene && currentPlayer) {
+    if (pbp) after = sceneHtml() + after;
+    else body = sceneHtml() + body;
+  }
   if (m.box) after += boxScoreHtml(m.box);
   if (m.awards && m.awards.length) after += `<p class="big-awards">${m.awards.map((a) => awardChip(a)).join("")}</p>`;
   if (m.lines && m.lines.length) after += m.lines.map((l) => `<p>${l}</p>`).join("");
   body += pbp ? `<div class="late" style="${late}">${after}</div>` : after;
   modal.querySelector(".big-body").innerHTML = body;
+  if (scene && currentPlayer) paintScene(modal, scene, sceneWho(currentPlayer));
   $("big-close").textContent = pbp ? "결과 바로 보기" : "확인";
   if (pbp) {
     pbpTimer = setTimeout(

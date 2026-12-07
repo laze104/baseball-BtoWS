@@ -23,7 +23,7 @@ function mgrStartButtons() {
 async function mgrOpenCreate(entry) {
   if (mgrLoad() && !(await askConfirm({ title: "이미 진행 중인 감독이 있어요", text: "새로 시작하면 그 감독은 사라져요.", ok: "새로 시작", danger: true })))
     return;
-  mgrDraft = { step: "pick", bg: "star", name: "" };
+  mgrDraft = { step: "pick", bg: "star", name: "", look: avLook({ name: `감독${Date.now()}` }) };
   createScreen.hidden = true;
   playerScreen.hidden = true;
   retiredScreen.hidden = true;
@@ -48,7 +48,11 @@ function mgrRenderCreate() {
   let html = "";
   if (D.step === "pick") {
     html += `<h2>🧢 감독 모드</h2><p class="small">구단을 맡아 라인업을 짜고, 선수와 단장 사이에서 한 시즌을 이끌어요. 선수 모드 기록과는 따로 저장돼요.</p>`;
-    html += `<h3>바로 감독으로</h3><label class="mgr-name">이름 <input id="mgr-name" type="text" maxlength="10" placeholder="예: 김감독" value="${D.name}" /></label><div class="mgr-cards">`;
+    html += `<h3>바로 감독으로</h3><label class="mgr-name">이름 <input id="mgr-name" type="text" maxlength="10" placeholder="예: 김감독" value="${D.name}" /></label>`;
+    // 감독 외모 고르기 (v1.16). 선수 만들기 화면과 같은 칸, 미리보기는 만 45세 기준
+    html += `<div class="mgr-look"><canvas id="mgr-look-canvas" width="96" height="96"></canvas><div class="mgr-look-sels">${Object.keys(LOOK_LABEL)
+      .map((k) => `<label>${LOOK_LABEL[k]}<select data-mlook="${k}">${AV_OPTS[k].map((t, i) => `<option value="${i}"${D.look[k] === i ? " selected" : ""}>${t}</option>`).join("")}</select></label>`)
+      .join("")}<button type="button" class="secondary" data-s="mlookRand">🎲 아무렇게나</button></div></div><div class="mgr-cards">`;
     for (const key of Object.keys(MGR_BACKGROUNDS)) {
       const b = MGR_BACKGROUNDS[key];
       html += `<button type="button" class="choice${D.bg === key ? " on" : ""}" data-s="bg" data-v="${key}">${b.name}<small>${b.desc}</small></button>`;
@@ -104,6 +108,12 @@ function mgrRenderCreate() {
     html += `<button type="button" data-s="debut">감독 데뷔</button>`;
   }
   mgrCreateScreen.innerHTML = html;
+  if (D.step === "pick") mgrDrawLook();
+}
+
+function mgrDrawLook() {
+  const c = $("mgr-look-canvas");
+  if (c && mgrDraft && mgrDraft.look) avBust(c, mgrDraft.look, 45, UNI_POOL[8]);
 }
 
 // 새 감독으로 감독 화면 열기
@@ -115,6 +125,13 @@ function mgrBegin(info, chal) {
   mgrNote = null;
   showManager(mgr);
 }
+
+mgrCreateScreen.addEventListener("change", (event) => {
+  const k = event.target.dataset && event.target.dataset.mlook;
+  if (!k || !mgrDraft) return;
+  mgrDraft.look = { ...mgrDraft.look, [k]: Number(event.target.value) };
+  mgrDrawLook();
+});
 
 mgrCreateScreen.addEventListener("input", (event) => {
   if (event.target.id === "mgr-name" && mgrDraft) mgrDraft.name = mgrCleanName(event.target.value);
@@ -131,19 +148,20 @@ mgrCreateScreen.addEventListener("click", (event) => {
     return;
   }
   if (s === "bg") D.bg = el.dataset.v;
+  else if (s === "mlookRand") D.look = avRandomLook();
   else if (s === "direct") {
     if (!D.name) {
       $("mgr-name").focus();
       return;
     }
-    mgrBegin({ name: D.name, bg: D.bg });
+    mgrBegin({ name: D.name, bg: D.bg, look: D.look });
     return;
   } else if (s === "chal") {
     if (!D.name) {
       $("mgr-name").focus();
       return;
     }
-    mgrBegin({ name: D.name, bg: D.bg }, el.dataset.v);
+    mgrBegin({ name: D.name, bg: D.bg, look: D.look }, el.dataset.v);
     return;
   } else if (s === "legacy") {
     mgrStartCoach(loadRanking()[Number(el.dataset.v)]);

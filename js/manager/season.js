@@ -128,6 +128,7 @@ function mgrNewSeason(mgr) {
   );
   mgrMediaDayAsk(mgr); // paper.js
   mgrCaptainAsk(mgr, "camp"); // dugout.js: 주장 선임
+  mgrDrMonth(mgr); // dataroom.js: 4월 집중 분석 상대 리포트
   mgrPhilSync(mgr); // philosophy.js: 육성 철학 (처음이면 물어봄)
   if (!mgr.phil) mgrPhilAsk(mgr);
   mgrIntlStart(mgr, "camp"); // abroad.js: WBC (3월)
@@ -145,6 +146,14 @@ function mgrAdvance(mgr) {
     return "";
   }
   if (my && ["camp", "season", "break"].includes(mgr.phase)) {
+    // 자동 관리 켜져 있는데 엔트리가 넘쳐 있으면 (외국인 교체·트레이드 등) 코치가 먼저 정리함
+    if (mgr.auto && mgrActive(my).length > mgrActiveLimit(mgr)) mgrAutoRoster(mgr, my);
+    // 자동 관리 중인데 라인업을 못 짜는 상태면 코치가 엔트리·라인업까지 고침
+    if (mgr.auto && mgrLineupProblems(mgr, my).length) {
+      mgrAutoRoster(mgr, my);
+      mgrCoachMix(mgr, my);
+      mgrFixLineup(my);
+    }
     const probs = mgrLineupProblems(mgr, my);
     if (probs.length) return probs[0];
   }
@@ -235,6 +244,7 @@ function mgrPostRound(mgr) {
       if (!P.g) {
         P.g = { high, low, wins: [0, 0], games: [] };
         P.gn = (P.gn || 0) + 2; // 시리즈 사이 이동일·휴식일
+        mgrDrSeries(mgr, mgr.team === high ? low : high); // dataroom.js: 시리즈 전 전력분석
         mgrSeriesAsk(mgr, mgr.team === high ? low : high);
       }
       mgrPostGameAsk(mgr);
@@ -380,7 +390,7 @@ function mgrPostGamePlay(mgr, spId, ospId) {
   const rest = sp && P.last[sp.id] !== undefined ? P.gn - P.last[sp.id] : 9;
   const bullpen = sp && my.rot.includes(sp.id) ? 0 : sp && sp.pos !== "선발" ? 1 : 0;
   let pMe = meHigh ? mgrPostP(mgr, g.high, g.low) : 1 - mgrPostP(mgr, g.high, g.low);
-  pMe += mgrSpEdge(my, sp, rest) - mgrSpEdge(opp, osp, 9) + (P.md && P.md.bold ? 0.01 : 0);
+  pMe += mgrSpEdge(my, sp, rest) - mgrSpEdge(opp, osp, 9) + (P.md && P.md.bold ? 0.01 : 0) + mgrDrPostEdge(mgr, opp.name); // dataroom.js
   pMe = clamp(pMe, 0.15, 0.85);
   const win = Math.random() < pMe;
   if (sp) P.last[sp.id] = P.gn;

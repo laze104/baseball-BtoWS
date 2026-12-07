@@ -16,6 +16,7 @@ form.addEventListener("submit", (event) => {
     hand: $("hand").value,
     school: schoolSelect.value,
     style: styleSelect.value,
+    look: { ...lookNow }, // 생김새 (create.js, avatar.js)
   });
   // 등번호, 서포트 카드
   const num = parseInt($("number").value, 10);

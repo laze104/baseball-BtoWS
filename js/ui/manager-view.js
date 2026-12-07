@@ -64,7 +64,45 @@ function renderManager() {
     }
   }
   mgrMain.innerHTML = MGR_TABS[mgrTab](mgr);
+  mgrPaintParks(mgrMain); // 홈구장 그림 (pixel-park.js)
+  mgrPaintReplays(mgrMain); // 비디오 판독 리플레이 (manager-replay.js)
+  mgrAliasDom($("mgr-header")); // 팔려서 바뀐 구단 이름 (owner.js)
+  mgrAliasDom(mgrMain);
 }
+
+// 화면 글자만 새 이름으로 (속성값·저장은 그대로)
+function mgrAliasDom(root) {
+  if (!root || !Object.keys(mgrAliasMap).length) return;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const t = mgrAliasText(n.nodeValue);
+    if (t !== n.nodeValue) n.nodeValue = t;
+  }
+}
+
+function mgrPaintParks(root) {
+  for (const c of root.querySelectorAll("canvas.mgr-park")) {
+    try {
+      pxParkCanvas(c, MGR_KBO[Number(c.dataset.k)], "KBO", 3);
+    } catch (e) {
+      console.error("구장 그리기 실패 (pixel-park.js)", e);
+    }
+  }
+}
+
+// ---------------------------------------------
+// 도트 얼굴 (avatar.js). 감독 모드 선수는 이름+번호로 얼굴이 정해짐 (저장 안 함)
+// ---------------------------------------------
+function mgrLook(mgr) {
+  if (avValid(mgr.look)) return mgr.look; // 시작할 때 고른 얼굴
+  const L = mgr.legacy;
+  if (L && avValid(L.look)) return L.look; // 인생 2막: 선수 때 얼굴 그대로
+  return avLook({ name: L ? L.name : mgr.name, school: L ? L.school : "" });
+}
+const mgrPlayerLook = (p) => avLook({ name: p.name, school: String(p.id), frn: p.frn });
+// 선수 얼굴 img. team 없으면 출신 학교 색
+const mgrFaceImg = (p, team, cls) => avImg(mgrPlayerLook(p), p.age, avUni(team ? team.name : p.sch || ""), cls);
+const mgrBossImg = (mgr) => avImg(mgrLook(mgr), mgr.age, mgr.team ? avUni(mgr.team) : UNI_POOL[8], "big");
 
 const mgrBar = (label, v) =>
   `<div class="mgr-bar"><span>${label}</span><i class="${v < 25 ? "low" : v >= 70 ? "high" : ""}" style="--v:${v}"></i><b>${v}</b></div>`;
@@ -78,7 +116,8 @@ function mgrHeader(mgr) {
     sub = `${my.name}${my.w + my.l ? ` · ${my.w}승 ${my.l}패 ${me.rank}위` : ""}<span>계약 ${mgr.contract.left}년 남음</span>`;
     bars = `<div class="mgr-bars">${mgrBar(`🏢 단장 신뢰 · ${mgrStage("trust", mgr.trust).name}`, mgr.trust)}${mgrBar(`📣 팬심 · ${mgrStage("fans", mgr.fans).name}`, mgr.fans)}</div>`;
   }
-  $("mgr-header").innerHTML = `<h2>🧢 ${mgr.name} 감독 <small>만 ${mgr.age}세 · ${mgrWhen(mgr)}</small></h2><p class="stage">${sub}</p>${bars}`;
+  $("mgr-header").innerHTML =
+    `${mgrBossImg(mgr)}<h2>🧢 ${mgr.name} 감독 <small>만 ${mgr.age}세 · ${mgrWhen(mgr)}</small></h2><p class="stage">${sub}</p>${bars}`;
 }
 
 // 방금 한 일의 결과 상자 (한 번 보여 주고 지움)
@@ -118,18 +157,28 @@ MGR_ACTS.chalCopy = (mgr) => {
   }
 };
 
+// 드래프트 카드 후보 얼굴 (draft-room.js 후보 목록 S.off.dc)
+function mgrDraftFace(mgr, optId) {
+  const O = mgr.season && mgr.season.off;
+  if (!O || !O.dc || !/^p\d+$/.test(optId)) return "";
+  const p = O.dc.find((x) => `p${x.id}` === optId);
+  return p ? mgrFaceImg(p, null, "mid") : "";
+}
+
 MGR_TABS.go = (mgr) => {
   let html = mgrNoteHtml() + mgrChalHtml(mgr);
   for (const q of mgr.queue) {
     html += `<div class="mgr-ask k-${q.key}"><h3>${q.title}</h3>${q.key === "live" || q.key === "dpick" ? q.text : q.key === "natPick" ? mgrNatPickHtml(mgr, q) : `<p>${q.text}</p>`}${q.options
       .map(
-        (o) => `<button class="choice" data-act="pick" data-q="${q.id}" data-opt="${o.id}">${o.label}${o.detail ? `<small>${o.detail}</small>` : ""}</button>`,
+        (o) =>
+          `<button class="choice" data-act="pick" data-q="${q.id}" data-opt="${o.id}">${q.key === "dpick" ? mgrDraftFace(mgr, o.id) : ""}${o.label}${o.detail ? `<small>${o.detail}</small>` : ""}</button>`,
       )
       .join("")}</div>`;
   }
   if (mgr.phase === "retire") html += `<button data-act="retire" data-sure="1">은퇴하고 기록 남기기</button>`;
   else if (mgr.queue.length) html += `<p class="small">위에 있는 결정을 모두 내리면 다음으로 넘어갈 수 있어요.</p>`;
   else html += `<button id="mgr-next" data-act="next">${mgrNextLabel(mgr)}</button>`;
+  html += mgrDrHtml(mgr); // manager-dataroom.js: 전력분석 미팅
   if (["camp", "season", "break"].includes(mgr.phase))
     html += `<label class="mgr-live-set">⚾ 경기 중 개입 <select data-chg="liveSet"><option value="on"${mgr.liveSet !== "off" ? " selected" : ""}>한 달에 한 경기 직접 작전</option><option value="off"${mgr.liveSet === "off" ? " selected" : ""}>끄기 (결정적 순간만)</option></select></label>`;
 

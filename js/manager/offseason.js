@@ -89,6 +89,7 @@ function mgrStartOffseason(mgr) {
   const O = (S.off = { req: MGR_RULES.faRequests, draft: "best" });
   const retired = [];
   const due = [];
+  const ownLines = [];
   for (const team of mgrTeams(mgr)) {
     team.adj = mgrCapFine(mgr, team); // salary.js: 샐러리캡 초과·하한 미달 제재금 (없으면 0). 지난 시즌 트레이드 현금·연봉 보조 정산 끝
     if (team.feeBack) {
@@ -96,6 +97,8 @@ function mgrStartOffseason(mgr) {
       team.feeBack = 0;
     }
     mgrBudgetYear(mgr, team); // salary.js: 내년 캡 인상만큼 예산도
+    const own = mgrOwnerBudget(mgr, team); // owner.js: 모기업 실적만큼 예산 ±
+    if (own) ownLines.push(own);
     const mine = team === my;
     const bonus = mine ? (S.camp === "youth" ? 1 : 0) + (mgr.traits.youth || 0) * 0.3 : 0;
     for (const p of [...team.players]) {
@@ -109,6 +112,10 @@ function mgrStartOffseason(mgr) {
       p.fat = 0;
       const ovr = mgrOvr(p);
       const out = () => team.players.splice(team.players.indexOf(p), 1);
+      if (p.tmp && !mine) {
+        out(); // 부상 대체 외국인은 시즌 끝나면 계약 끝 (내 구단은 감독이 정함, frn-temp.js)
+        continue;
+      }
       if (p.frn) {
         p.frnNew = 0; // 두 번째 계약부터는 신규 상한(100만 달러) 대신 재계약 상한 (salary.js)
         // 다른 구단 외국인: 못했거나 나이 들면 바꿈. 내 구단은 감독에게 물어봄 (mgrOffseasonAsks)
@@ -171,6 +178,7 @@ function mgrStartOffseason(mgr) {
   }
   mgrArmyWinter(mgr); // develop.js: 군 복무 중인 선수도 한 살 더
   for (let i = 0; i < 3; i++) mgrAiTrade(mgr, 0.5); // trade.js: 다른 구단끼리 트레이드
+  lines.push(...ownLines, ...mgrOwnerWinter(mgr)); // owner.js: 모기업 실적, 매각, 구단주 평가
   mgrSetReport(mgr, `${mgr.year} 스토브리그`, lines);
   mgrIntlStart(mgr, "off"); // abroad.js: 프리미어12
   if (my) mgrOffseasonAsks(mgr);
@@ -181,7 +189,13 @@ function mgrStartOffseason(mgr) {
 function mgrOffseasonAsks(mgr) {
   const my = mgrMy(mgr);
   if (!my) return;
-  for (const p of my.players.filter((x) => x.frn)) {
+  // 부상 대체 외국인 먼저: 원래 선수와 누구랑 갈지 (frn-temp.js)
+  for (const t of my.players.filter((x) => x.tmp)) {
+    const p = mgrFind(my, t.tmp);
+    if (p) mgrFrnTmpAsk(mgr, my, p, t, true);
+    else delete t.tmp;
+  }
+  for (const p of my.players.filter((x) => x.frn && !x.tmp)) {
     mgrAsk(
       mgr,
       "foreign",
@@ -356,7 +370,13 @@ function mgrRequestFunds(mgr) {
   const top = mgrBudgetTop(mgr);
   if (my.budget >= top) return { ok: false, text: '단장: "이미 샐러리캡 끝까지 쓰고 있습니다. 더 쓰면 제재금을 물어요."' };
   const rank = mgr.season.final ? mgr.season.final.indexOf(my.name) + 1 : 5;
-  const chance = 0.2 + mgr.trust / 200 + (my.gm === "win" ? 0.2 : my.gm === "rebuild" ? -0.15 : 0) + (mgr.fans >= 70 ? 0.1 : 0) + (rank <= 3 ? 0.1 : 0);
+  const chance =
+    0.2 +
+    mgr.trust / 200 +
+    (my.gm === "win" ? 0.2 : my.gm === "rebuild" ? -0.15 : 0) +
+    (mgr.fans >= 70 ? 0.1 : 0) +
+    (rank <= 3 ? 0.1 : 0) +
+    (mgrOwn(my).biz - 50) / 200; // owner.js: 모기업 사정
   if (Math.random() >= chance) return { ok: false, text: '단장: "그룹에 올려 봤는데 올해는 어렵답니다. 있는 돈으로 해 봅시다."' };
   const add = Math.min(top - my.budget, Math.round(my.budget * (0.05 + Math.random() * 0.07)));
   my.budget += add;

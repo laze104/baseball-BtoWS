@@ -248,7 +248,7 @@ function mgrFrnSalary(p, sal) {
   if (p.frn === 2) return Math.min(sal, 28000); // 아시아쿼터 20만 달러
   return clamp(sal * 1.2, 40000, p.frnNew ? MGR_FRN_CAP.fresh : MGR_FRN_CAP.one);
 }
-const mgrFrnTotal = (team) => team.players.filter((p) => p.frn === 1).reduce((s, p) => s + p.sal, 0);
+const mgrFrnTotal = (team) => team.players.filter((p) => p.frn === 1 && !p.tmp).reduce((s, p) => s + p.sal, 0); // 부상 대체 외국인(월급제)은 빼고
 
 // ---------------------------------------------
 // 비시즌 연봉 협상 (내 구단만). 작년에 잘한 선수는 구단 제시액보다 많이 부름

@@ -601,6 +601,7 @@ function mgrLiveRevAsk(mgr, L) {
   let text = `<div class="mgr-live">${mgrLiveBoard(L)}`;
   if (keep.length) text += `<ul class="mgr-live-log">${keep.map((x) => `<li>${x.t}</li>`).join("")}</ul>`;
   text += `<p class="mgr-live-now"><b>📺 ${mgrLiveHalfName(L)} 접전</b> · ${mineOff ? "🏏 우리 공격" : "🧤 우리 수비"}</p>`;
+  text += mgrReplayHtml(mgrReplayData(L, c)); // 느린 화면 도트 리플레이 (ui/manager-replay.js)
   text += `<p>${what}. 전력분석팀: "${hint}"</p><p class="small">비디오 판독은 한 경기 ${MGR_REV.n}번까지 신청할 수 있어요. 두 번 다 번복되면 한 번 더 생겨요. 지금 남은 기회 ${L.rev}번.</p></div>`;
   L.log = [];
   mgrAsk(
@@ -614,6 +615,20 @@ function mgrLiveRevAsk(mgr, L) {
     ],
     { L, kind: "rev" },
   );
+}
+
+// 판독 결과 화면: 리플레이 + 결과 한 줄. 누르면 경기 계속
+function mgrLiveReplayAsk(mgr, L) {
+  const rp = L.rp;
+  L.rp = null;
+  let text = `<div class="mgr-live">${mgrLiveBoard(L)}`;
+  text += mgrReplayHtml(rp);
+  if (L.log.length) text += `<ul class="mgr-live-log">${L.log.map((x) => `<li>${x.t}</li>`).join("")}</ul>`;
+  text += `</div>`;
+  mgrAsk(mgr, "live", L.title, text, [{ id: "rpok", label: "▶ 경기 계속", detail: rp.res === "flip" ? "판정이 뒤집혔어요" : "원심대로 가요" }], {
+    L,
+    kind: "rp",
+  });
 }
 
 function mgrLiveAsk(mgr, L, kind) {
@@ -700,9 +715,12 @@ function mgrLiveApply(L, opt) {
   let label = "";
   let ph = null;
   if (/^(pro|bc)_/.test(opt)) return mgrProApply(L, opt); // protest.js
+  if (opt === "rpok") return; // 리플레이 보고 계속
   if (opt === "rv" || opt === "rvno") {
-    if (opt === "rv") mgrLiveReview(L, false);
-    else L.log.push({ t: "📺 판독 신청 안 함. 원심대로 가요", i: 1 });
+    if (opt === "rv") {
+      L.rp = { ...mgrReplayData(L, L.close), res: L.close.wrong ? "flip" : "keep" }; // 판독 결과 리플레이 (mgrLiveReplayAsk)
+      mgrLiveReview(L, false);
+    } else L.log.push({ t: "📺 판독 신청 안 함. 원심대로 가요", i: 1 });
     L.close = null;
     return;
   }
@@ -766,11 +784,16 @@ function mgrLiveApply(L, opt) {
 MGR_HANDLERS.live = (mgr, item, opt) => {
   const L = item.data.L;
   L.log = [];
-  if (item.data.kind !== "rev" && item.data.kind !== "pro") {
+  if (!["rev", "pro", "rp"].includes(item.data.kind)) {
     L.asks++;
     L.half = L.inn * 2 + (L.top ? 0 : 1);
   }
   mgrLiveApply(L, opt);
+  if (L.rp) {
+    mgrLiveReplayAsk(mgr, L);
+    mgrAskFirst(mgr);
+    return { title: "📺 비디오 판독", text: "" };
+  }
   const res = mgrLiveGo(mgr, L);
   if (res) return res;
   mgrAskFirst(mgr); // 다음 작전을 맨 앞에

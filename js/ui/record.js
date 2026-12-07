@@ -92,12 +92,11 @@ function showRecord(player) {
 
 // 시즌별·통산 기록표 (기록 탭과 은퇴 화면에서 같이 씀)
 // 상 이름표: 금메달은 금색, 은메달은 은색, 동메달은 동색
+// 수상 칩: 앞에 도트 아이콘 (pixel-icons.js)
 function awardChip(name, text) {
   const t = text || name;
-  if (name.includes("은메달")) return `<span class="silver">🥈 ${t}</span>`;
-  if (name.includes("동메달")) return `<span class="bronze">🥉 ${t}</span>`;
-  if (name.includes("금메달")) return `<span>🥇 ${t}</span>`;
-  return `<span>🏆 ${t}</span>`;
+  const cls = name.includes("은메달") ? ' class="silver"' : name.includes("동메달") ? ' class="bronze"' : "";
+  return `<span${cls}>${pxIcon(awardIcon(name)) || "🏆"} ${t}</span>`;
 }
 
 function recordHtml(player, noRival) {

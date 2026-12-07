@@ -5,14 +5,38 @@
 
 let mgrPaperAt = 0; // 펼쳐 볼 신문 (0이 최신)
 
-function mgrPaperHtml(np, no) {
+// 신문 사진 주인공: 사진 설명에 나온 선수 (우리 팀 먼저) → 없으면 감독. 팀 이름 나오면 그 팀 구장·유니폼
+function mgrPhotoWho(mgr, np) {
+  const t = `${np.photo || ""} ${np.head || ""}`;
+  const teams = mgr.league && mgr.league.teams ? mgrTeams(mgr).filter(Boolean) : [];
+  const my = mgrMy(mgr);
+  const order = my ? [my, ...teams.filter((x) => x !== my)] : teams;
+  const club = teams.find((x) => np.photo && np.photo.includes(mgrShort(x.name))) || my;
+  for (const team of order) {
+    const p = team.players.find((x) => x.name && x.name.length >= 2 && (np.photo || "").includes(x.name));
+    if (p) return { who: { look: mgrPlayerLook(p), age: p.age, uni: avUni(team.name), team: team.name, league: "KBO", bat: !!p.bat }, name: p.name };
+  }
+  const team = club ? club.name : mgr.team || "";
+  const name = t.includes(mgr.name) || !club || club === my ? `${mgr.name} 감독` : mgrShort(team);
+  return { who: { look: mgrLook(mgr), age: mgr.age || 45, uni: team ? avUni(team) : UNI_POOL[8], team, league: "KBO", bat: true }, name };
+}
+
+function mgrPaperPic(mgr, np) {
+  if (!mgr) return "";
+  const pic = mgrPhotoWho(mgr, np);
+  return newsPhotoUrl(mgrPhotoScene(np), pic.who, avHash(`${np.w}|${np.head}`));
+}
+
+function mgrPaperHtml(np, no, mgr) {
   const items = np.items || [];
+  const url = mgrPaperPic(mgr, np);
+  const cap = np.photo ? np.photo.replace(/^📸\s*/, "") : "";
   return `<article class="mgr-paper">
     <header class="mp-mast"><b>${np.paper}</b><small>${np.w} · 제${no}호</small></header>
     ${np.tag ? `<span class="mp-tag">${np.tag}</span>` : ""}
     <h2 class="mp-head">${np.head}</h2>
     ${np.sub ? `<p class="mp-sub">${np.sub}</p>` : ""}
-    ${np.photo ? `<div class="mp-photo"><span>⚾</span><small>${np.photo}</small></div>` : ""}
+    ${url ? `<figure class="mp-photo">${newsImg(url, "mp-pic")}${cap ? `<figcaption>📸 ${cap}</figcaption>` : ""}</figure>` : np.photo ? `<div class="mp-photo"><span>⚾</span><small>${np.photo}</small></div>` : ""}
     ${items.length ? `<div class="mp-cols">${items.map((it) => `<div class="mp-item"><h4>${it.h}</h4><p>${it.b}</p></div>`).join("")}</div>` : ""}
   </article>`;
 }
@@ -63,14 +87,16 @@ MGR_TABS.news = (mgr) => {
   const list = mgr.papers || [];
   if (!list.length) return mgrPunditHtml(mgr) || `<p class="empty">아직 나온 신문이 없어요. 개막 미디어데이나 한 달을 치르면 1면이 나와요.</p>`;
   const at = Math.min(mgrPaperAt, list.length - 1);
-  let html = mgrPaperHtml(list[at], list[at].no || list.length - at);
+  let html = mgrPaperHtml(list[at], list[at].no || list.length - at, mgr);
   html += mgrPunditHtml(mgr);
   if (list.length > 1) {
+    // 포털 기사 목록처럼: 썸네일 · 제목 · 신문 이름 · 댓글 수
     html += `<h3>지난 신문 <small>${list.length}부</small></h3><ul class="mp-back">${list
-      .map(
-        (np, i) =>
-          `<li class="${i === at ? "on" : ""}"><button class="mini secondary" data-act="paper" data-v="${i}">${np.w}</button><span>${np.tag ? `<b>[${np.tag}]</b> ` : ""}${np.head}</span></li>`,
-      )
+      .map((np, i) => {
+        const url = mgrPaperPic(mgr, np);
+        const n = 40 + (avHash(np.head) % 900) * (np.tag ? 2 : 1);
+        return `<li class="${i === at ? "on" : ""}" data-act="paper" data-v="${i}">${url ? newsImg(url, "a-img") : ""}<span class="mp-bh"><span>${np.tag ? `<b>[${np.tag}]</b> ` : ""}${np.head}</span><small>${np.paper} · ${np.w} · 댓글 ${n.toLocaleString()}</small></span></li>`;
+      })
       .join("")}</ul>`;
   }
   return html;

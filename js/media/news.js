@@ -689,23 +689,38 @@ function archiveNews(player) {
 // ---------------------------------------------
 // 3. 뉴스 탭
 // ---------------------------------------------
-function articleHtml(a, id) {
+// 포털에 보이는 댓글 수 (본문엔 공감 많은 몇 개만). 제목으로 정해서 매번 같음
+function articleCmtCount(a) {
+  const base = 30 + (avHash(a.title) % 600);
+  return a.comments.length + (a.kind === "aggro" ? base * 3 : ["champ", "clutch", "contract", "overseas", "discipline"].includes(a.kind) ? base * 2 : base);
+}
+
+// pic: { who, name } 있으면 도트 대표 사진 (news-photo.js). top: 맨 위 큰 기사
+function articleHtml(a, id, pic, top) {
   const reacts = Object.entries(a.react)
     .map(
       ([k, v]) =>
         `<span>${{ 좋아요: "👍", 훈훈해요: "🥰", 슬퍼요: "😢", 화나요: "😡", 후속기사: "📝" }[k]} ${k === "후속기사" ? "후속기사 원해요" : k} <b>${v}</b></span>`,
     )
     .join("");
-  return `<details class="article" id="${id}">
-    <summary><span class="a-thumb">${a.emoji}</span><span class="a-head"><b>${a.title}</b><small>${a.press} · ${a.time}</small></span></summary>
+  const scene = newsScene(a);
+  const who = pic && pic.who ? (a.kind === "nationalFail" ? { ...pic.who, uni: NP_KOREA } : pic.who) : null;
+  const url = who ? newsPhotoUrl(scene, who, avHash(a.title)) : "";
+  const n = articleCmtCount(a);
+  const thumb = url ? newsImg(url, "a-img") : `<span class="a-thumb">${a.emoji}</span>`;
+  const fig = url
+    ? `<figure class="a-fig">${newsImg(url, "a-pic")}<figcaption>▲ ${newsCaption(scene, pic.name, who.bat)} ⓒ${a.press}</figcaption></figure>`
+    : `<div class="a-photo">${a.emoji}</div>`;
+  return `<details class="article${top ? " a-top" : ""}" id="${id}">
+    <summary>${thumb}<span class="a-head"><b>${a.title}</b><small>${a.press} · ${a.time.split(". ")[0].slice(5)}. · 댓글 ${n.toLocaleString()}</small></span></summary>
     <div class="a-body">
       <h3>${a.title}</h3>
       <p class="a-meta">${a.press} | ${a.reporter} | 입력 ${a.time}</p>
-      <div class="a-photo">${a.emoji}</div>
+      ${fig}
       ${a.body.map((p) => `<p>${p}</p>`).join("")}
       <p class="a-copy">ⓒ ${a.press}, 무단 전재 및 재배포 금지</p>
       <div class="a-react">${reacts}</div>
-      <div class="a-cmt"><b>댓글 ${a.comments.length}</b>${a.comments.map((c) => `<div><span class="a-nick">${c.nick}</span> ${c.text}<span class="a-ud">공감 ${c.up} · 비공감 ${c.down}</span></div>`).join("")}</div>
+      <div class="a-cmt"><b>댓글 ${n.toLocaleString()}</b> <small>순공감순</small>${a.comments.map((c) => `<div><span class="a-nick">${c.nick}</span> ${c.text}<span class="a-ud">공감 ${c.up} · 비공감 ${c.down}</span></div>`).join("")}</div>
     </div>
   </details>`;
 }
@@ -719,10 +734,11 @@ function showNews(player) {
     return;
   }
   if (ensureArticles(player, r)) savePlayer(player);
-  let html = `<div class="news-portal"><div class="np-title">⚾ 스포츠 · 야구 <small>${r.year} 시즌</small></div>`;
-  html += r.news.map((t, i) => (r.articles[t] ? articleHtml(r.articles[t], `article-${i}`) : "")).join("");
+  const pic = { who: sceneWho(player), name: player.name }; // 사진 주인공 (pixel-scene.js)
+  let html = `<div class="news-portal"><div class="np-title">⚾ 스포츠 · 야구 <small>${r.year} 시즌 · 많이 본 뉴스</small></div>`;
+  html += r.news.map((t, i) => (r.articles[t] ? articleHtml(r.articles[t], `article-${i}`, pic, i === 0) : "")).join("");
   for (const old of player.newsArchive || []) {
-    html += `<div class="np-sub">${old.year} 시즌 기사</div>` + old.news.map((t) => (old.articles[t] ? articleHtml(old.articles[t], "") : "")).join("");
+    html += `<div class="np-sub">${old.year} 시즌 기사</div>` + old.news.map((t) => (old.articles[t] ? articleHtml(old.articles[t], "", pic) : "")).join("");
   }
   box.innerHTML = html + "</div>";
 }
