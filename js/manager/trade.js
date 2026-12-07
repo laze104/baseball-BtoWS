@@ -186,7 +186,7 @@ function mgrTradeJudge(mgr, team, gets, gives, x) {
       }
     }
     if (best)
-      return { counter: best.id, text: `${short} 단장: "이대로는 어렵고, ${mgrJ(best.name, "을")} 얹어 주면 하겠습니다." (${best.pos}, 만 ${best.age}세)` };
+      return { counter: best.id, text: `${short} 단장: "이대로는 어렵고, ${mgrJ(best.name, "을")} 얹어 주면 하겠습니다." (${mgrPos(best)}, 만 ${best.age}세)` };
   }
   const r = inc / Math.max(1, out);
   if (r < 0.4) return { no: `${short} 단장: "농담이시죠? 그 카드로는 대화가 안 됩니다."` };
@@ -248,7 +248,7 @@ function mgrTradeDo(mgr, team, gets, gives, x) {
   mgrTradeLog(mgr, my, [...gives.map((p) => p.name), ...pk.give, ...money], team, [...gets.map((p) => p.name), ...pk.get, ...back]);
   if (star) mgr.fans = mgrClampStat(mgr.fans - 3);
   if (big) mgr.fans = mgrClampStat(mgr.fans + 2);
-  const names = (l) => l.map((p) => `${p.name}(${p.pos})`).join(", ");
+  const names = (l) => l.map((p) => `${p.name}(${mgrPos(p)})`).join(", ");
   const gl = [names(gets), ...pk.get].filter(Boolean).join(", ");
   const gv = [names(gives), ...pk.give].filter(Boolean).join(", ");
   let text = `${mgrShort(team.name)}에서 ${gl || "없음"} 받고, ${gv || "없음"} 넘김.`;
@@ -329,7 +329,7 @@ function mgrAiTrade(mgr, chance) {
       if (!pb) continue;
       mgrSwap(mgr, a, pa, b, pb); // front.js
       mgrTradeLog(mgr, a, [pa.name], b, [pb.name]);
-      const text = `${mgrShort(a.name)} ${pa.name}(${pa.pos}) ↔ ${mgrShort(b.name)} ${pb.name}(${pb.pos})`;
+      const text = `${mgrShort(a.name)} ${pa.name}(${mgrPos(pa)}) ↔ ${mgrShort(b.name)} ${pb.name}(${mgrPos(pb)})`;
       if (Math.max(mgrOvr(pa), mgrOvr(pb)) >= 60) mgrMail(mgr, `트레이드 소식: ${mgrShort(a.name)} ↔ ${mgrShort(b.name)}`, `${text} 맞트레이드.`, "news");
       return text;
     }

@@ -100,7 +100,7 @@ function mgrSimTeam(mgr, team, games, dry) {
   for (const p of bench) {
     if (mgrRoleKey(team, p) !== "semi") continue;
     const slots = team.lineup.map((s, i) => ({ i, pos: s.pos, p: mgrFind(team, s.id) })).filter((x) => x.p && !spelled.has(x.i));
-    const same = slots.filter((x) => x.pos === p.pos);
+    const same = slots.filter((x) => mgrPosGroup(x.pos) === p.pos);
     const pool = same.length ? same : slots;
     if (pool.length) spelled.add(mgrBest(pool, (x) => -mgrOvr(x.p)).i);
   }
@@ -117,7 +117,7 @@ function mgrSimTeam(mgr, team, games, dry) {
     const fit = mgrPosFit(p, slot.pos);
     const st = fit ? { ...p.stats, defense: p.stats.defense - fit, arm: p.stats.arm - fit / 2 } : p.stats;
     // 번갈아 쉬는 주전은 몸이 가벼워서 조금 더 잘함
-    save(p, mgrBatLine(st, g, MGR_PA[i], mgrMod(mgr, team, p) + (spelled.has(i) ? 1 : 0), slot.pos), true);
+    save(p, mgrBatLine(st, g, MGR_PA[i], mgrMod(mgr, team, p) + (spelled.has(i) ? 1 : 0), mgrPosGroup(slot.pos)), true);
   });
   // 타자: 벤치 (역할에 따라 나오는 경기 수와 타석 수가 다름)
   for (const p of bench) {
@@ -393,6 +393,7 @@ function mgrPlayMonth(mgr) {
     if (t.name === mgr.team) S.month.stars = mgrPickStars(r.stars);
   }
   mgrDevMonth(mgr); // develop.js: 퓨처스리그와 유망주 성장
+  mgrOfTrainMonth(mgr, S.month.notes); // outfield.js: 외야 포지션 전환 훈련
   const mean = Object.values(wars).reduce((s, v) => s + v, 0) / teams.length;
   const pct = {};
   for (const t of teams) {

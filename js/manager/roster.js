@@ -13,9 +13,31 @@ const mgrMy = (mgr) => (mgr.team ? mgr.league.teams[mgr.team] : null);
 const mgrFind = (team, id) => team.players.find((p) => p.id === id);
 const mgrTeams = (mgr) => MGR_KBO.map((n) => mgr.league.teams[n]);
 
-// 그 자리 기준 종합 능력치 (pos 안 주면 원래 포지션)
+// 그 자리 기준 종합 능력치 (pos 안 주면 원래 포지션). 좌·중·우는 외야수로 셈
 function mgrOvr(p, pos) {
-  return calcOvr(p.stats, p.bat ? BATTER_STATS : PITCHER_STATS, pos || p.pos);
+  return calcOvr(p.stats, p.bat ? BATTER_STATS : PITCHER_STATS, mgrPosGroup(pos || p.pos));
+}
+
+// 외야 세분화 (v2.2)
+// - p.pos 는 "외야수" 그대로 (인원 맞추기·시뮬·선수 모드 공용 표가 다 이 값 씀)
+// - p.of 가 주 포지션 (좌익수/중견수/우익수). 화면에 보일 땐 mgrPos(p)
+const mgrIsOF = (pos) => MGR_OF.includes(pos);
+const mgrPosGroup = (pos) => (mgrIsOF(pos) ? "외야수" : pos);
+const mgrPos = (p) => (p && p.of) || (p && p.pos) || "";
+const mgrSamePos = (p, pos) => pos === mgrPos(p) || pos === p.pos;
+
+// 능력치 보고 주 포지션 정함: 발·수비 좋으면 중견수, 어깨 좋으면 우익수, 나머지 좌익수
+// 무작위 안 씀 (옛 저장 바꿀 때도 늘 같은 결과 나오게). id 로 비슷한 점수만 갈라 줌
+function mgrPickOF(p) {
+  const s = p.stats;
+  const keys = Object.keys(s);
+  const avg = keys.reduce((t, k) => t + s[k], 0) / keys.length;
+  const tie = ((p.id || 0) * 13) % 3; // 0 중견 / 1 우익 / 2 좌익 쪽으로 1.5 더 줌
+  const cf = (s.speed + s.defense) / 2 - avg + 1 + (tie === 0 ? 1.5 : 0);
+  const rf = s.arm - avg + (tie === 1 ? 1.5 : 0);
+  const lf = (s.power + s.contact) / 2 - avg + (tie === 2 ? 1.5 : 0); // 좌익수 = 방망이 쪽
+  if (cf >= rf && cf >= lf) return "중견수";
+  return rf >= lf ? "우익수" : "좌익수";
 }
 
 // ---------------------------------------------
@@ -73,6 +95,8 @@ function mgrSalary(p) {
 
 // o: { pos, ovr, age, lv, frn, svc, name }
 function mgrNewPlayer(mgr, o) {
+  const of = mgrIsOF(o.pos) ? o.pos : null; // 실제 선수 데이터에 좌익수/중견수/우익수로 적힌 경우
+  if (of) o = { ...o, pos: "외야수" };
   const bat = o.pos !== "선발" && o.pos !== "불펜";
   const ovr = clamp(Math.round(o.ovr), 35, 88);
   const age = o.age;
@@ -109,6 +133,10 @@ function mgrNewPlayer(mgr, o) {
     p.yrs = randomInt(1, 4);
   }
   p.sal = mgrSalary(p);
+  if (o.pos === "외야수") p.of = of || mgrPickOF(p);
+  // 자리를 정해서 만든 외야수는 그 자리 색깔을 조금 입힘 (중견 = 발, 우익 = 어깨, 좌익 = 방망이)
+  const tilt = { "중견수": { speed: 4, defense: 2 }, "우익수": { arm: 5 }, "좌익수": { power: 2, defense: -2 } }[of];
+  if (tilt) for (const k in tilt) p.stats[k] = clamp(p.stats[k] + tilt[k], 20, 99);
   return p;
 }
 
@@ -145,12 +173,12 @@ function mgrMakeTeam(mgr, name, tier) {
 
   // 1군 주전 타자 9 (그중 한 자리는 외국인 타자)
   const frnSlot = pick([1, 5, 8]);
-  ["포수", "1루수", "2루수", "3루수", "유격수", "외야수", "외야수", "외야수", pick(["1루수", "외야수"])].forEach((pos, i) => {
+  ["포수", "1루수", "2루수", "3루수", "유격수", "좌익수", "중견수", "우익수", pick(["1루수", "외야수"])].forEach((pos, i) => {
     if (i === frnSlot) add(pos, g(69, 4), randomInt(26, 32), 1, 1);
     else add(pos, g(61 + tier, 4.5), prime(), 1);
   });
   // 1군 백업 타자 6
-  ["포수", pick(["2루수", "유격수"]), pick(["3루수", "2루수"]), "외야수", "외야수", "1루수"].forEach((pos) => {
+  ["포수", pick(["2루수", "유격수"]), pick(["3루수", "2루수"]), "중견수", "우익수", "1루수"].forEach((pos) => {
     add(pos, g(54 + tier * 0.6, 3.5), clamp(Math.round(g(27, 4)), 20, 36), 1);
   });
   // 1군 선발 5 (외국인 2)
@@ -187,7 +215,7 @@ function mgrRealFill(mgr, team) {
   for (const r of [...list].sort((a, b) => b.ovr - a.ovr)) {
     const pos = REAL_POS[r.pos] || r.pos;
     const same = (p) => !p.real && (p.frn || 0) === r.frn;
-    let pool = team.players.filter((p) => same(p) && p.pos === pos);
+    let pool = team.players.filter((p) => same(p) && p.pos === mgrPosGroup(pos));
     if (!pool.length) pool = team.players.filter((p) => same(p) && p.bat === r.bat);
     if (!pool.length) continue;
     // 육성선수는 2군 자리로, 나머지는 1군 자리부터
@@ -350,12 +378,20 @@ function mgrCoachMix(mgr, team) {
 
 // 원래 자리가 아닌 곳에 세우면 수비가 얼마나 깎이는지
 function mgrPosFit(p, pos) {
-  if (pos === "지명타자" || p.pos === pos) return 0;
+  if (pos === "지명타자" || mgrSamePos(p, pos)) return 0;
+  // 외야끼리: 코너 → 중견은 수비 범위 넓어서 많이 깎임, 중견 → 코너는 거의 그대로, 좌 → 우는 어깨 탓에 조금
+  if (mgrIsOF(pos) && p.pos === "외야수") {
+    if ((p.ofx || []).includes(pos)) return 1; // 전에 주 포지션이던 자리 (포지션 전환 뒤)
+    const from = mgrPos(p);
+    const base = pos === "중견수" ? 6 : from === "중견수" ? 1 : pos === "우익수" ? 3 : 2;
+    const t = p.ofT && p.ofT.to === pos ? p.ofT : null; // 전환 훈련 중이면 익힌 만큼 덜 깎임
+    return t ? Math.max(1, base * (1 - t.prog / mgrOfNeed(p, pos))) : base;
+  }
+  if (mgrIsOF(pos)) return (p.pos === "포수" ? 14 : 9) + (pos === "중견수" ? 3 : 0);
   if (pos === "포수") return 30;
   if (pos === "1루수") return 3;
   const inf = ["2루수", "3루수", "유격수"];
   if (inf.includes(pos) && inf.includes(p.pos)) return pos === "유격수" ? 8 : 5;
-  if (pos === "외야수") return p.pos === "포수" ? 14 : 9;
   return p.pos === "포수" ? 20 : 12;
 }
 
@@ -365,8 +401,11 @@ const mgrHit = (p) => p.stats.contact * 0.34 + p.stats.power * 0.3 + p.stats.eye
 function mgrBatValue(p, pos) {
   const hit = mgrHit(p);
   if (pos === "지명타자") return hit;
-  const w = { "포수": 0.45, "유격수": 0.4, "2루수": 0.32, "3루수": 0.28, "외야수": 0.25, "1루수": 0.12 }[pos];
-  const def = (p.stats.defense + p.stats.arm) / 2 - mgrPosFit(p, pos);
+  const w = { "포수": 0.45, "유격수": 0.4, "2루수": 0.32, "3루수": 0.28, "중견수": 0.32, "우익수": 0.24, "좌익수": 0.2, "외야수": 0.25, "1루수": 0.12 }[pos];
+  const s = p.stats;
+  // 중견수는 발(수비 범위), 우익수는 어깨(3루 송구)가 더 중요
+  const raw = pos === "중견수" ? s.defense * 0.45 + s.speed * 0.4 + s.arm * 0.15 : pos === "우익수" ? s.defense * 0.4 + s.arm * 0.6 : (s.defense + s.arm) / 2;
+  const def = raw - mgrPosFit(p, pos);
   return hit * (1 - w) + def * w;
 }
 
@@ -378,7 +417,8 @@ function mgrCoachBat(p) {
   const perf = l && l.PA >= 80 ? clamp((l.OPS - 0.72) * 25, -4, 4) : 0;
   return (p.form || 0) * 0.8 + perf;
 }
-const mgrCoachSlot = (p, pos) => mgrBatValue(p, pos) + mgrCoachBat(p) - (pos !== "지명타자" && p.pos !== pos ? 4 : 0);
+const mgrCoachSlot = (p, pos) =>
+  mgrBatValue(p, pos) + mgrCoachBat(p) - (pos !== "지명타자" && !mgrSamePos(p, pos) ? (mgrIsOF(pos) && p.pos === "외야수" ? 1.5 : 4) : 0);
 const mgrObp = (p) => p.stats.eye * 0.45 + p.stats.contact * 0.4 + p.stats.speed * 0.15;
 const mgrSlg = (p) => p.stats.power * 0.6 + p.stats.contact * 0.25 + p.stats.clutch * 0.15;
 
@@ -387,7 +427,7 @@ function mgrCoachLineup(team) {
   const used = new Set();
   const chosen = [];
   // 1) 구하기 어려운 자리부터 채움
-  for (const pos of ["포수", "유격수", "2루수", "3루수", "외야수", "외야수", "외야수", "1루수", "지명타자"]) {
+  for (const pos of ["포수", "유격수", "중견수", "2루수", "3루수", "우익수", "좌익수", "1루수", "지명타자"]) {
     const pool = bats.filter((p) => !used.has(p.id));
     if (!pool.length) break;
     const p = mgrBest(pool, (x) => mgrCoachSlot(x, pos));
@@ -682,7 +722,7 @@ function mgrLineupProblems(mgr, team) {
       .sort()
       .join() !== need
   )
-    out.push("수비 위치가 겹치거나 빈 자리가 있어요. (포수·1루·2루·3루·유격 각 1명, 외야 3명, 지명타자 1명)");
+    out.push("수비 위치가 겹치거나 빈 자리가 있어요. (포수·1루·2루·3루·유격·좌익·중견·우익·지명타자 각 1명)");
   for (const s of team.lineup) {
     const p = mgrFind(team, s.id);
     if (!p || !mgrCanPlay(p)) out.push(`${p ? p.name + josaOf(p.name, "은") : "빠진 선수가 있어서"} 지금 뛸 수 없어요. 라인업에서 바꿔 주세요.`);
@@ -729,7 +769,7 @@ const mgrPotText = (mgr, p, own) => `<span class="pot">${mgrPotSeen(mgr, p, own)
 
 function mgrCard(mgr, p, own) {
   const line = mgrLineText(p);
-  return `${p.name} (${p.pos}, 만 ${p.age}세, 능력 ${mgrSeen(mgr, p, own)}${line ? `, ${line}` : ""})`;
+  return `${p.name} (${mgrPos(p)}, 만 ${p.age}세, 능력 ${mgrSeen(mgr, p, own)}${line ? `, ${line}` : ""})`;
 }
 
 // 연봉 상위 40명 합계 (샐러리캡 계산용)

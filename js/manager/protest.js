@@ -76,7 +76,7 @@ function mgrProAsk(mgr, L) {
   const p = L.pro;
   L.proN = (L.proN || 0) + 1;
   const keep = L.log.slice(-4);
-  let text = `<div class="mgr-live">${mgrLiveBoard(L)}`;
+  let text = `<div class="mgr-live">${p3dLiveBgHtml(L)}${mgrLiveBoard(L)}`; // 홈구장 밤 경기 배경 (ui/park3d.js)
   if (keep.length) text += `<ul class="mgr-live-log">${keep.map((x) => `<li>${x.t}</li>`).join("")}</ul>`;
   L.log = [];
   let head;

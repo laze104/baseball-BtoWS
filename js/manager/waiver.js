@@ -176,9 +176,9 @@ function mgrWaiverRun(mgr) {
       Object.assign(p, { lv: 2, mood: 60, d2: mgr.year }); // d2: 올해 데려온 선수는 겨울 정리 때 바로 안 내보냄
       to.players.push(p);
       if (to !== my) mgrCoachLineup(to);
-      done.push(`${p.name} (${p.pos}) ${fromShort} → ${mgrShort(to.name)}`);
+      done.push(`${p.name} (${mgrPos(p)}) ${fromShort} → ${mgrShort(to.name)}`);
       if (my && w.from === my.name) news.push(`📋 웨이버: ${mgrJ(mgrShort(to.name), "이")} ${mgrJ(p.name, "을")} 데려갔어요. 연봉도 그쪽이 이어받아요.`);
-      if (to === my) news.push(`📋 웨이버 클레임 성공: ${p.name} (${p.pos}, 만 ${p.age}세, ${fromShort} 출신) 2군 합류`);
+      if (to === my) news.push(`📋 웨이버 클레임 성공: ${p.name} (${mgrPos(p)}, 만 ${p.age}세, ${fromShort} 출신) 2군 합류`);
       else if (w.claim) news.push(`📋 웨이버 클레임 실패: ${mgrJ(p.name, "은")} 순번이 앞선 ${mgrJ(mgrShort(to.name), "이")} 먼저 데려갔어요.`);
       continue;
     }

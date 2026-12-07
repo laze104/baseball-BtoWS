@@ -65,7 +65,7 @@ function mgrAbroadWinter(mgr) {
         mgr,
         "abroadBack",
         `해외파 복귀: ${p.name}`,
-        `${p.name} (${p.pos}, 만 ${p.age}세)가 ${a.team}에서 ${a.yrs}시즌 (${a.stat})을 마치고 돌아오겠대요. 보류권이 우리한테 있어서 먼저 협상할 수 있어요. 요구 연봉은 ${fmtMoney(mgrAskSalary(p))}예요.`,
+        `${p.name} (${mgrPos(p)}, 만 ${p.age}세)가 ${a.team}에서 ${a.yrs}시즌 (${a.stat})을 마치고 돌아오겠대요. 보류권이 우리한테 있어서 먼저 협상할 수 있어요. 요구 연봉은 ${fmtMoney(mgrAskSalary(p))}예요.`,
         [
           { id: "sign", label: "잡는다", detail: "예산이 모자라면 단장이 막을 수 있어요" },
           { id: "pass", label: "풀어 준다", detail: "FA 시장으로 나가요. 다른 구단이 데려갈 수 있어요" },
@@ -112,7 +112,7 @@ function mgrPostAsk(mgr, p) {
     mgr,
     "posting",
     `포스팅 요청: ${p.name}`,
-    `${p.name} (${p.pos}, 만 ${p.age}세, 능력 ${mgrOvr(p)})가 ${promised ? "작년에 약속한 대로" : "면담을 신청해"} 메이저리그 도전을 말해요. 에이전트는 ${mgrUsd(usd)}쯤 받을 수 있다고 봐요 (이적료는 그 20% 안팎). 원하는 구단이 없으면 돌아와요.`,
+    `${p.name} (${mgrPos(p)}, 만 ${p.age}세, 능력 ${mgrOvr(p)})가 ${promised ? "작년에 약속한 대로" : "면담을 신청해"} 메이저리그 도전을 말해요. 에이전트는 ${mgrUsd(usd)}쯤 받을 수 있다고 봐요 (이적료는 그 20% 안팎). 원하는 구단이 없으면 돌아와요.`,
     [
       { id: "ok", label: "허락한다 (포스팅)", detail: "계약되면 이적료가 들어오지만 주축이 빠져요" },
       { id: "wait", label: '"1년만 더 같이 하자"', detail: "내년엔 꼭 보내 준다고 약속해요. 기분이 조금 상해요" },

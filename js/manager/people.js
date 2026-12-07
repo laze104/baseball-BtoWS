@@ -194,7 +194,7 @@ function mgrMonthEvents(mgr, winRun, loseRun) {
       mgr,
       "complaint",
       `${angry.name} 면담 요청`,
-      `${mgrJ(angry.name, "이")} 감독실 문을 두드렸어요. ${why} 해요. (${angry.pos}, 만 ${angry.age}세)`,
+      `${mgrJ(angry.name, "이")} 감독실 문을 두드렸어요. ${why} 해요. (${mgrPos(angry)}, 만 ${angry.age}세)`,
       [
         { id: "promise", label: "다음 달부터 주전으로 쓰겠다고 약속한다", detail: "두 달 동안 약속을 지켜야 해요. 어기면 선수단 전체가 흔들려요" },
         { id: "talk", label: "팀 사정을 설명하고 설득한다", detail: "선수 성격에 따라 통할 수도, 더 상할 수도 있어요" },
@@ -284,7 +284,7 @@ function mgrMonthEvents(mgr, winRun, loseRun) {
       mgr,
       "callup",
       `2군 추천: ${p.name}`,
-      `퓨처스 감독이 ${mgrJ(p.name, "을")} 추천했어요. 만 ${p.age}세 ${p.pos}${farm}. ${say}`,
+      `퓨처스 감독이 ${mgrJ(p.name, "을")} 추천했어요. 만 ${p.age}세 ${mgrPos(p)}${farm}. ${say}`,
       [
         { id: "up", label: "1군에 올린다", detail: "1군에서 제일 처지는 선수와 자리를 바꿔요" },
         { id: "wait", label: "아직 이르다", detail: "2군에서 더 지켜봐요. 두 달 뒤에 다시 물어봐요" },

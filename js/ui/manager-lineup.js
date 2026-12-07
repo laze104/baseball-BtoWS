@@ -47,7 +47,7 @@ function mgrSpotRow(spot, cls, p, head, tail, sub) {
     if (p.rest) flags.push("쉬는 중");
   }
   const who = p
-    ? `${mgrCur ? mgrFaceImg(p, mgrMy(mgrCur)) : ""}${p.name} <small>${[p.pos, mgrOvr(p), ...flags].join(" · ")}</small>`
+    ? `${mgrCur ? mgrFaceImg(p, mgrMy(mgrCur)) : ""}${p.name} <small>${[mgrPos(p), mgrOvr(p), ...flags].join(" · ")}</small>`
     : `<small>비어 있음</small>`;
   return `<div class="spot ${cls}${mgrSpot === spot ? " picked" : ""}" data-spot="${spot}"><span class="grip" title="끌어서 옮기기">⠿</span>${head}<span class="who" data-act="spot" data-s="${spot}">${who}</span>${tail}${
     sub ? `<small class="sub">${sub}</small>` : ""
@@ -77,7 +77,7 @@ function mgrLineupBat(my) {
   my.lineup.forEach((s, i) => {
     const p = mgrFind(my, s.id);
     const posOpts = spots.map((x) => `<option${x === s.pos ? " selected" : ""}>${x}</option>`).join("");
-    const off = p && s.pos !== "지명타자" && p.pos !== s.pos ? `<span class="warn">원래 ${p.pos}</span>` : "";
+    const off = p && s.pos !== "지명타자" && !mgrSamePos(p, s.pos) ? `<span class="warn">원래 ${mgrPos(p)}</span>` : "";
     const sub = [p ? mgrSlotLine(p) : "", off].filter(Boolean).join(" ");
     left += mgrSpotRow(`L:${i}`, "lu", p, `<b>${i + 1}</b><select data-chg="slotPos" data-i="${i}">${posOpts}</select>`, "", sub);
   });

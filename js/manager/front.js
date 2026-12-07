@@ -196,7 +196,7 @@ function mgrSwapForeign(mgr, team, old) {
   team.setup = team.setup.map((id) => (id === old.id ? fresh.id : id));
   if (team.roles && team.roles[old.id]) team.roles[fresh.id] = team.roles[old.id];
   const pay = `연봉 ${fmtMoney(fresh.sal)}${mid ? `, 남은 ${6 - S.mi}달치` : ""}`;
-  return `${mgrJ(old.name, "을")} 내보내고 ${mgrJ(fresh.name, "을")} 데려왔어요. (${fresh.pos}, 만 ${fresh.age}세, ${pay}) 단장이 후보 ${cands.length}명을 보고 골랐어요.`;
+  return `${mgrJ(old.name, "을")} 내보내고 ${mgrJ(fresh.name, "을")} 데려왔어요. (${mgrPos(fresh)}, 만 ${fresh.age}세, ${pay}) 단장이 후보 ${cands.length}명을 보고 골랐어요.`;
 }
 
 // 시즌 중 외국인 교체 (KBO 규정: 한 시즌 2번까지, 8월 15일 등록 마감. 그 뒤에 오면 가을야구 못 뜀)

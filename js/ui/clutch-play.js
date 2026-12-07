@@ -38,10 +38,14 @@ const CP_PITCH = {
 const cpKind = (name) => CP_PITCH[name] || CP_PITCH.슬라이더;
 const cpIsFast = (name) => !!cpKind(name).fb;
 
-// 존 좌표: u 가로(0 몸쪽 → 1 바깥쪽, 오른손 타자 기준), v 세로(0 위 → 1 아래). 0~1 이 스트라이크존
-// 화면: 존 상자 left 34% width 32%, top 62% height 26%
-const cpX = (u) => 34 + u * 32;
-const cpY = (v) => 62 + v * 26;
+// 존 좌표: u 가로(0 몸쪽 → 1 바깥쪽), v 세로(0 위 → 1 아래). 0~1 이 스트라이크존
+// v2.2 화면: 실제 야구게임처럼 카메라 시점 (park3d.js P3D_CP 와 같은 숫자)
+//   타석 = 포수 뒤 시점: 마운드 투수가 멀리 작게, 타자는 앞쪽 크게, 공이 나한테 다가오며 커짐
+//   마운드 = 중계 시점: 투수 등 너머로 홈. 공이 멀어지며 작아짐
+// 화면 위치는 구장 좌표(m)를 카메라로 찍어서 정함 (cpProj). 홈플레이트 (0,0,0), 마운드 쪽 -Z, 1루 쪽 +X
+// 구심 옷: 남색 상의·모자 (팀 색 아님)
+const CP_UMP_UNI = { c: "#1b2233", j: "#1b2233", t: "#3a4663" };
+const CP_SCENE = { zw: 0.5, zTop: 1.05, zBot: 0.5, batX: 0.95, batZ: 0.15, mound: -18.44, moundH: 0.25, rel: -16.9, relH: 1.8, ballM: 0.074 };
 const cpInZone = (u, v) => u >= -CP.abs && u <= 1 + CP.abs && v >= -CP.abs && v <= 1 + CP.abs;
 const cpEdge = (u, v) => Math.min(Math.abs(u), Math.abs(1 - u), Math.abs(v), Math.abs(1 - v)) < CP.abs * 1.6;
 const cpMs = (velo) => (18.44 / (velo / 3.6)) * 1000 * CP.flight;
@@ -165,7 +169,7 @@ function cpRender() {
   const html = `<div class="cp-game" id="cp-game">
     <div class="cp-head"><b>🎮 직접 승부 · ${g.side === "bat" ? "타석" : "마운드"}</b> <span>vs ${o.name || "상대"}</span></div>
     ${cpCountHtml(g)}
-    <div class="cp-field${g.side === "pit" ? " pit" : ""}" id="cp-field"><canvas class="cp-park" id="cp-park" aria-hidden="true"></canvas><canvas class="cp-mound" id="cp-mound" width="32" height="52" aria-hidden="true"></canvas><canvas class="cp-box${cpLefty(g, g.side === "bat") ? " lefty" : ""}" id="cp-box" width="64" height="104" aria-hidden="true"></canvas><div class="cp-zone"></div><div class="cp-plate"></div><div class="cp-ball" id="cp-ball" hidden></div><div class="cp-mark" id="cp-mark" hidden></div><div class="cp-tag" id="cp-tag"></div></div>
+    <div class="cp-field cp-cam ${g.side}" id="cp-field"><canvas class="cp-park" id="cp-park" aria-hidden="true"></canvas><canvas class="cp-mound" id="cp-mound" width="32" height="52" aria-hidden="true"></canvas>${g.side === "pit" ? `<canvas class="cp-ump" id="cp-ump" width="32" height="52" aria-hidden="true"></canvas><canvas class="cp-catch" id="cp-catch" width="32" height="52" aria-hidden="true"></canvas>` : ""}<canvas class="cp-box" id="cp-box" width="64" height="104" aria-hidden="true"></canvas><div class="cp-zone" id="cp-zone"></div><div class="cp-plate" id="cp-plate"></div><span class="cp-view">${g.side === "bat" ? "포수 뒤 시점" : "중계 시점"}</span><div class="cp-ball" id="cp-ball" hidden></div><div class="cp-mark" id="cp-mark" hidden></div><div class="cp-tag" id="cp-tag"></div></div>
     <ul class="cp-log" id="cp-log">${g.log.map((t) => `<li>${t}</li>`).join("")}</ul>
     ${ctrl}
   </div>`;
@@ -272,26 +276,153 @@ function cpPose(which, pose, backMs) {
   if (!g || !c) return;
   const mine = (which === "box") === (g.side === "bat");
   const w = cpWho(g, mine);
-  avSprite(c, w.look, w.age, w.uni, pose, which === "box" && cpLefty(g, mine));
+  // 중계 시점이면 투수는 뒷모습, 타자는 반대쪽을 봄
+  const back = g.side === "pit" && which === "mound";
+  const p = back ? { set: "back", throw: "backthrow" }[pose] || pose : pose;
+  const flip = which === "box" && cpLefty(g, mine) !== (g.side === "pit");
+  avSprite(c, w.look, w.age, w.uni, p, flip);
   if (backMs)
     setTimeout(() => {
       if (cpGame === g) cpPose(which, which === "mound" ? "set" : "bat");
     }, backMs);
 }
 
+// 카메라로 찍은 화면 위치. x·y 는 화면 % , s 는 1m 가 화면 높이의 몇 % 인지
+function cpProj(g, x, y, z) {
+  const c = P3D_CP[g.cam || (g.side === "bat" ? "cpb" : "cpp")];
+  const [px, py, pz] = c.p;
+  let f = [c.t[0] - px, c.t[1] - py, c.t[2] - pz];
+  const n = Math.hypot(...f);
+  f = f.map((v) => v / n);
+  let r = [-f[2], 0, f[0]]; // f × 위(0,1,0)
+  const rn = Math.hypot(...r);
+  r = r.map((v) => v / rn);
+  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const d = [x - px, y - py, z - pz];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const zc = Math.max(0.3, dot(d, f));
+  const k = 1 / Math.tan((c.fov * Math.PI) / 360);
+  const A = g.aspect || 1.6;
+  return { x: 50 + ((dot(d, r) / zc) * k * 50) / A, y: 50 - (dot(d, u) / zc) * k * 50, s: (k / zc) * 50 };
+}
+
+// 존 좌표 → 구장 좌표. 몸쪽은 타자 쪽 (우타자는 3루 쪽 -X)
+function cpZoneXYZ(g, u, v) {
+  const S = CP_SCENE;
+  const side = cpMirror(g) ? 1 : -1;
+  return [side * (S.zw / 2 - u * S.zw), S.zTop - v * (S.zTop - S.zBot), 0];
+}
+
+// 투수 팔 쪽 (오른손 투수는 -X). 내가 투수면 내 손, 상대 투수는 이름으로
+function cpArm(g) {
+  const lefty = g.side === "pit" ? (g.player.hand || "").charAt(0) === "좌" : avHash(((g.choice.opp || {}).name || "") + "p") % 4 === 0;
+  return lefty ? 1 : -1;
+}
+
+// 선수·존·홈플레이트 자리 잡기 (화면 크기 바뀌면 다시)
+function cpLayout(g) {
+  const field = $("cp-field");
+  if (!field) return;
+  g.aspect = field.clientWidth && field.clientHeight ? field.clientWidth / field.clientHeight : 1.6;
+  const S = CP_SCENE;
+  const put = (el, foot, h) => {
+    if (!el) return;
+    el.style.left = `${foot.x}%`;
+    el.style.top = `${foot.y - h}%`;
+    el.style.height = `${h}%`;
+  };
+  put($("cp-mound"), cpProj(g, 0, S.moundH, S.mound), 1.95 * cpProj(g, 0, S.moundH, S.mound).s);
+  // 중계 시점만: 포수(홈 뒤 1m 앉음)·구심(그 뒤 0.8m). 포수 뒤 시점에선 카메라 뒤라 안 보임
+  const cf = cpProj(g, 0, 0, 1.0);
+  put($("cp-catch"), cf, 1.9 * cf.s);
+  const uf = cpProj(g, 0.2, 0, 1.8);
+  put($("cp-ump"), uf, 1.95 * uf.s);
+  const bx = (cpLefty(g, g.side === "bat") ? 1 : -1) * S.batX;
+  const bf = cpProj(g, bx, 0, S.batZ);
+  put($("cp-box"), bf, 1.9 * bf.s);
+  const a = cpProj(g, ...cpZoneXYZ(g, 0, 0));
+  const b = cpProj(g, ...cpZoneXYZ(g, 1, 1));
+  const z = $("cp-zone");
+  if (z) Object.assign(z.style, { left: `${Math.min(a.x, b.x)}%`, top: `${a.y}%`, width: `${Math.abs(b.x - a.x)}%`, height: `${b.y - a.y}%` });
+  const pl = cpProj(g, -0.22, 0, 0);
+  const pr = cpProj(g, 0.22, 0, 0);
+  const plate = $("cp-plate");
+  if (plate) Object.assign(plate.style, { left: `${Math.min(pl.x, pr.x)}%`, width: `${Math.abs(pr.x - pl.x)}%`, top: `${pl.y}%`, right: "auto" });
+}
+
+// 3D 구장이 없을 때 (고교·해외·CDN 못 불러옴): 도트 관중석 위에 그라운드를 같은 카메라로 그림
+// 지평선 아래 잔디 → 내야 흙 (홈에서 파울라인 따라 + 마운드 중심 29m 호) → 내야 잔디 → 마운드·홈 흙 → 파울라인·홈플레이트
+function cpGround(g, cv) {
+  const c = cv.getContext("2d");
+  const W = cv.width;
+  const H = cv.height;
+  const at = (x, z, y) => {
+    const q = cpProj(g, x, y || 0, z);
+    return [(q.x * W) / 100, (q.y * H) / 100];
+  };
+  const fill = (pts, col) => {
+    c.beginPath();
+    pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+    c.fillStyle = col;
+    c.fill();
+  };
+  const ring = (cx, cz, r, n) => Array.from({ length: n }, (_, i) => at(cx + Math.cos((i / n) * Math.PI * 2) * r, cz + Math.sin((i / n) * Math.PI * 2) * r));
+  c.imageSmoothingEnabled = true;
+  const hz = at(0, -3000)[1];
+  const grd = c.createLinearGradient(0, hz, 0, H);
+  grd.addColorStop(0, "#1d5a30");
+  grd.addColorStop(1, "#2f7d3c");
+  c.fillStyle = grd;
+  c.fillRect(0, hz, W, H - hz);
+  const m = CP_SCENE.mound;
+  const arc = [];
+  for (let a = -45; a >= -135; a -= 5) arc.push(at(Math.cos((a * Math.PI) / 180) * 29, m + Math.sin((a * Math.PI) / 180) * 29));
+  const b = 27.43 / Math.SQRT2;
+  fill([at(0, 0), at(b + 4, -b - 4), ...arc, at(-b - 4, -b - 4)], "#b98a5c");
+  fill([at(0, -3), at(b - 2.5, -b), at(0, -2 * b + 2.5), at(-b + 2.5, -b)], "#2b7438");
+  fill(ring(0, m, 2.74, 24), "#c29466");
+  fill(ring(0, 0, 3.96, 24), "#b98a5c");
+  c.strokeStyle = "rgba(255,255,255,0.85)";
+  c.lineWidth = Math.max(1, W / 360);
+  for (const sx of [1, -1]) {
+    c.beginPath();
+    c.moveTo(...at(0, 0));
+    c.lineTo(...at(sx * 120, -120));
+    c.stroke();
+  }
+  fill([at(-0.22, 0), at(0.22, 0), at(0.22, 0.22), at(0, 0.43), at(-0.22, 0.22)], "#f4f4f4");
+}
+
 function cpPaintField(g) {
+  cpLayout(g);
   const park = $("cp-park");
   if (park) {
     park.width = park.clientWidth || 360;
-    park.height = park.clientHeight || 200;
+    park.height = park.clientHeight || 225;
+    const team = g.player.team || g.player.school;
     try {
-      pxParkCanvas(park, g.player.team || g.player.school, g.player.league, 3);
+      pxParkCanvas(park, team, g.player.league, 3);
+      cpGround(g, park);
     } catch (e) {
       console.error("구장 그리기 실패 (pixel-park.js)", e);
     }
+    // KBO 구장이면 3D 구장을 같은 카메라로 찍어서 덮음 (못 불러오면 도트 그대로)
+    if (g.player.league === "KBO" && typeof p3dShot === "function" && p3dHas(team))
+      p3dShot(team, g.side === "bat" ? "cpb" : "cpp", 640, 400).then((img) => {
+        if (!img || !park.isConnected) return;
+        const c = park.getContext("2d");
+        c.imageSmoothingEnabled = true;
+        c.drawImage(img, 0, 0, park.width, park.height);
+        park.classList.add("is-3d");
+      });
   }
   cpPose("mound", "set");
   cpPose("box", "bat");
+  const cc = $("cp-catch");
+  if (cc) avSprite(cc, avLook({ name: `${g.player.team || g.player.school || ""} 포수` }), 30, avPlayerUni(g.player), "crouch");
+  const uc = $("cp-ump");
+  if (uc) avSprite(uc, avLook({ name: "구심" }), 45, CP_UMP_UNI, "ump");
 }
 
 function cpSay(t, keep) {
@@ -309,30 +440,36 @@ function cpSay(t, keep) {
 const cpMirror = (g) => cpLefty(g, g.side === "bat");
 
 // 공을 날림. (u,v) 도착 존 좌표 / ms 걸리는 시간 / k 구종 (꺾임은 뒤쪽 40%에서)
+// 투수 손에서 놓은 곳 → 홈까지 구장 좌표로 움직이고 카메라로 찍음. 가까우면 커지고 멀면 작아짐
 function cpFly(g, u, v, ms, k, onTag, done) {
   const ball = $("cp-ball");
+  const field = $("cp-field");
   if (!ball) return;
   ball.hidden = false;
   ball.className = "cp-ball";
   const mark = $("cp-mark");
   if (mark) mark.hidden = true;
+  const S = CP_SCENE;
   const t0 = performance.now();
-  const mir = cpMirror(g);
-  const tx = cpX(mir ? 1 - u : u);
-  const ty = cpY(v);
-  // 꺾이기 전에 보이는 곳 = 도착점에서 꺾임만큼 되돌린 곳
-  const fx = tx - (mir ? -k.bx : k.bx) * 12;
-  const fy = ty - k.by * 14;
+  const arm = cpArm(g);
+  const E = cpZoneXYZ(g, u, v);
+  const br = [arm * k.bx * 0.35, -k.by * 0.4]; // 꺾이는 양 (m): 팔 쪽으로 휨, 아래로 떨어짐
+  const st = [arm * 0.45, S.relH, S.rel];
+  const H = (field && field.clientHeight) || 225;
+  const big = g.side === "bat" ? 1.25 : 2.2; // 멀리서 보는 중계 시점은 공을 좀 크게
   let tagged = false;
   const step = (now) => {
     if (cpGame !== g || !$("cp-ball")) return;
     const p = Math.min(1, (now - t0) / ms);
     const late = p < 0.6 ? 0 : Math.pow((p - 0.6) / 0.4, 1.8);
-    const x = 50 + (fx - 50) * p + (tx - fx) * late;
-    const y = 4 + (fy - 4) * p + (ty - fy) * late;
-    ball.style.left = `${x}%`;
-    ball.style.top = `${y}%`;
-    ball.style.transform = `translate(-50%, -50%) scale(${0.4 + p * 0.7})`;
+    const x = st[0] + (E[0] - br[0] - st[0]) * p + br[0] * late;
+    const y = st[1] + (E[1] - br[1] - st[1]) * p + br[1] * late + Math.sin(Math.PI * p) * 0.18;
+    const z = st[2] + (E[2] - st[2]) * p;
+    const q = cpProj(g, x, y, z);
+    const px = clamp(((S.ballM * q.s) / 100) * H * big, 4, 30);
+    ball.style.left = `${q.x}%`;
+    ball.style.top = `${q.y}%`;
+    ball.style.transform = `translate(-50%, -50%) scale(${(px / 22).toFixed(3)})`;
     if (!tagged && onTag && p >= onTag.at) {
       tagged = true;
       ball.classList.add(onTag.cls);
@@ -342,9 +479,10 @@ function cpFly(g, u, v, ms, k, onTag, done) {
     if (p < 1) requestAnimationFrame(step);
     else {
       if (mark) {
+        const m = cpProj(g, ...E);
         mark.hidden = false;
-        mark.style.left = `${tx}%`;
-        mark.style.top = `${ty}%`;
+        mark.style.left = `${m.x}%`;
+        mark.style.top = `${m.y}%`;
       }
       if (done) done();
     }
@@ -494,8 +632,11 @@ function cpSwing() {
   const q = clamp(1 - a / w, 0, 1) * (a <= w * CP.perfect ? 1 : 0.75);
   if (q < 0.35 && Math.random() < 0.5) return cpStrike(g, `${head}, 빗맞은 파울 (${when})`, true);
   const b = cpBatted(q, g.pow, clamp(f.v, -0.3, 1.3), err, !f.inZone);
-  cpSay(`${head}, ${cpBattedText(b, g.bases)}`);
-  cpEnd(b.hit, b.hit ? b.how : "out", guessOk);
+  const text = `${head}, ${cpBattedText(b, g.bases)}`;
+  cpHitShow(g, b, err, () => {
+    cpSay(text);
+    cpEnd(b.hit, b.hit ? b.how : "out", guessOk);
+  });
 }
 
 // 안 휘두름 → ABS 판정
@@ -682,14 +823,153 @@ function cpBatterAct(g, u, v, q, head, tunnel) {
   if (Math.random() < (inZ ? 0.42 : 0.6)) return cpStrike(g, `${head}, 파울`, true);
   // 맞음: 가운데 실투일수록 잘 맞음
   const qual = clamp(0.55 - q / 70 + (mid ? 0.25 : 0) - out * 0.8 + g.bCon * 0.4 + gauss() * 0.15, 0, 1);
-  const b = cpBatted(qual, g.bPow, clamp(v, -0.3, 1.3), gauss() * 40, !inZ);
-  cpSay(`${head}, ${cpBattedText(b, g.bases)}`);
-  cpEnd(!b.hit, b.hit ? b.how : "out");
+  const spray = gauss() * 40;
+  const b = cpBatted(qual, g.bPow, clamp(v, -0.3, 1.3), spray, !inZ);
+  const text = `${head}, ${cpBattedText(b, g.bases)}`;
+  cpHitShow(g, b, spray, () => {
+    cpSay(text);
+    cpEnd(!b.hit, b.hit ? b.how : "out");
+  });
 }
 
 // ---------------------------------------------
 // 6. 끝: 결과를 원래 선택지 하나로 바꿔서 answerChoice 로
 // ---------------------------------------------
+// ---------------------------------------------
+// 맞은 뒤: 타구 카메라 (v2.2). 홈 뒤 높은 화면으로 바꾸고 공이 날아가 떨어지는 곳까지 보여 줌
+// 결과(how)는 이미 정해져 있고 그림만 맞춤: 방향은 타이밍(빠르면 당겨침), 거리·높이는 결과 종류로
+// 무작위는 Math.random 대신 avHash (그림 때문에 결과 난수가 바뀌지 않게)
+// ---------------------------------------------
+const CP_FLY = {
+  // d 거리(m) / h 최고 높이(m) / t 날아가는 시간(ms) / a 방향 퍼짐(도) / word 떨어질 때 글
+  hr: { d: 142, h: 34, t: 2800, a: 30, word: "홈런!!" },
+  "3b": { d: 112, h: 16, t: 2200, a: 34, word: "3루타!" },
+  "2b": { d: 92, h: 9, t: 1800, a: 38, word: "2루타!" },
+  "1b": { d: 62, h: 4, t: 1400, a: 36, word: "안타!" },
+  go: { d: 30, h: 0.6, t: 1100, a: 38, word: "땅볼 아웃" },
+  ld: { d: 38, h: 2.4, t: 800, a: 34, word: "직선타 아웃" },
+  fo: { d: 84, h: 26, t: 2400, a: 30, word: "뜬공 아웃" },
+  pop: { d: 24, h: 34, t: 2400, a: 30, word: "내야 뜬공" },
+};
+
+// 수비 위치 9명 (m)
+const CP_FIELDERS = [
+  [0, -18.4],
+  [0, 1],
+  [17, -26],
+  [9, -38],
+  [-9, -38],
+  [-17, -26],
+  [-30, -78],
+  [0, -92],
+  [30, -78],
+];
+
+function cpHitShow(g, b, err, done) {
+  cpClockStop(g);
+  const field = $("cp-field");
+  const park = $("cp-park");
+  const F = CP_FLY[b.how] || CP_FLY.fo;
+  if (!field || !park) return done();
+  const pull = cpLefty(g, g.side === "bat") ? 1 : -1; // 우타자 당겨치면 3루 쪽 (-X)
+  const seed = avHash(`${g.n}|${b.ev}|${b.la}`);
+  const ang = (clamp(-err / 3, -F.a, F.a) + ((seed % 11) - 5) * 1.5) * pull; // + 면 당겨침 쪽으로
+  const rad = (ang * Math.PI) / 180;
+  let ex = Math.sin(rad) * F.d;
+  let ez = -Math.cos(rad) * F.d;
+  // 아웃이면 제일 가까운 수비수 글러브로 (땅볼은 내야수만)
+  if (!b.hit) {
+    const pool = CP_FIELDERS.slice(2, b.how === "go" ? 6 : 9);
+    const near = pool.reduce((a, f) => (Math.hypot(f[0] - ex, f[1] - ez) < Math.hypot(a[0] - ex, a[1] - ez) ? f : a));
+    [ex, ez] = near;
+  }
+  setTimeout(() => {
+    if (cpGame !== g) return;
+    g.cam = "cpw";
+    field.classList.add("hit");
+    for (const id of ["cp-mound", "cp-box", "cp-catch", "cp-ump", "cp-zone", "cp-plate", "cp-mark"]) {
+      const el = $(id);
+      if (el) el.hidden = true;
+    }
+    const view = field.querySelector(".cp-view");
+    if (view) view.textContent = "타구 카메라";
+    // 배경: 도트 관중석 + 원근 그라운드, KBO면 3D 를 같은 카메라로
+    const team = g.player.team || g.player.school;
+    try {
+      pxParkCanvas(park, team, g.player.league, 3);
+      cpGround(g, park);
+      cpFielders(g, park);
+    } catch (e) {
+      console.error("타구 화면 그리기 실패", e);
+    }
+    if (g.player.league === "KBO" && typeof p3dShot === "function" && p3dHas(team))
+      p3dShot(team, "cpw", 640, 400).then((img) => {
+        if (!img || !park.isConnected || cpGame !== g) return;
+        park.getContext("2d").drawImage(img, 0, 0, park.width, park.height);
+        cpFielders(g, park);
+        park.classList.add("is-3d");
+      });
+    const ball = $("cp-ball");
+    const tag = $("cp-tag");
+    if (tag) tag.textContent = "";
+    if (!ball) return done();
+    ball.hidden = false;
+    ball.className = "cp-ball hit";
+    let shadow = $("cp-shadow");
+    if (!shadow) {
+      shadow = document.createElement("div");
+      shadow.id = "cp-shadow";
+      shadow.className = "cp-shadow";
+      field.appendChild(shadow);
+    }
+    const t0 = performance.now();
+    const step = (now) => {
+      if (cpGame !== g || !ball.isConnected) return;
+      const p = Math.min(1, (now - t0) / F.t);
+      // 땅볼·안타 땅볼은 튀면서 감, 나머지는 포물선
+      const ground = b.how === "go" || (b.how === "1b" && b.la < 8);
+      const y = ground ? Math.abs(Math.sin(p * Math.PI * 3)) * F.h * (1 - p) + 0.1 : 1 + 4 * F.h * p * (1 - p) - p * 0.9;
+      const x = ex * p;
+      const z = ez * p;
+      const q = cpProj(g, x, y, z);
+      const s = cpProj(g, x, 0, z);
+      ball.style.left = `${q.x}%`;
+      ball.style.top = `${q.y}%`;
+      ball.style.transform = `translate(-50%, -50%) scale(${clamp(q.s / 30, 0.28, 0.7).toFixed(3)})`;
+      shadow.style.left = `${s.x}%`;
+      shadow.style.top = `${s.y}%`;
+      if (p < 1) return requestAnimationFrame(step);
+      if (tag) tag.textContent = F.word;
+      field.classList.add(b.hit ? "hit-ok" : "hit-out");
+      setTimeout(() => cpGame === g && done(), 650);
+    };
+    requestAnimationFrame(step);
+  }, 260);
+}
+
+// 수비수 9명 점 (수비하는 팀 색). 타구 화면에서만
+function cpFielders(g, cv) {
+  const c = cv.getContext("2d");
+  const o = g.choice.opp || {};
+  const uni = g.side === "bat" ? avUni(o.team || "상대") : avPlayerUni(g.player);
+  const r = Math.max(2, cv.width / 190);
+  for (const [x, z] of CP_FIELDERS) {
+    const q = cpProj(g, x, 0, z);
+    const px = (q.x * cv.width) / 100;
+    const py = (q.y * cv.height) / 100;
+    // 작은 사람 모양: 바지(흰색) + 상의(팀 색) + 모자
+    c.fillStyle = "#e9e9ef";
+    c.fillRect(px - r * 0.8, py - r * 1.6, r * 1.6, r * 1.6);
+    c.fillStyle = uni.j;
+    c.fillRect(px - r, py - r * 3.2, r * 2, r * 1.7);
+    c.fillStyle = uni.c;
+    c.fillRect(px - r * 0.7, py - r * 4.3, r * 1.4, r * 1.1);
+    c.strokeStyle = "rgba(0,0,0,0.6)";
+    c.lineWidth = 1;
+    c.strokeRect(px - r, py - r * 4.3, r * 2, r * 4.3);
+  }
+}
+
 function cpEnd(ok, how, guessed) {
   const g = cpGame;
   if (!g || g.done) return;

@@ -45,16 +45,29 @@ function mgrReplayWho(teamKey, id, pos) {
 }
 
 // 배경: 구장 + 내야 흙 + 베이스. 한 번만 그려 둠
+// 도트 구장으로 먼저 그리고, 3D 중계 카메라 그림(park3d.js)이 오면 바꿔 그림. 돌던 화면은 다음 칸부터 새 배경
 function mgrReplayBg(rp) {
   const c = document.createElement("canvas");
   c.width = MGR_RP.W;
   c.height = MGR_RP.H;
   const park = pxParkCanvas(c, rp.park, "KBO", 1);
   if (!park) return c;
-  const { g } = park;
+  mgrReplayGround(park.g, rp);
+  if (typeof p3dShot === "function")
+    p3dShot(rp.park, rp.k === "steal" ? "r2" : "r1", MGR_RP.W, MGR_RP.H).then((img) => {
+      if (!img) return;
+      c.getContext("2d").drawImage(img, 0, 0);
+      mgrReplayGround(park.g, rp, true);
+    });
+  return c;
+}
+
+// 내야 흙 띠 + 베이스 (soft: 3D 위라 흙 띠 위쪽을 투명하게 섞음)
+function mgrReplayGround(g, rp, soft) {
   const G = MGR_RP.ground;
+  if (soft) for (let x = 0; x < g.W; x++) for (let y = G - 10; y < G - 6; y++) g.px(x, y, `rgba(194,148,102,${(0.2 + (y - G + 10) * 0.18).toFixed(2)})`);
   for (let y = G - 6; y < g.H; y++) for (let x = 0; x < g.W; x++) g.px(x, y, (x * 7 + y * 13) % 11 === 0 ? "#a37548" : y < G - 4 ? "#c29466" : "#b98a5c");
-  for (let x = 0; x < g.W; x++) g.px(x, G - 7, "#2f7d3c"); // 잔디 경계
+  if (!soft) for (let x = 0; x < g.W; x++) g.px(x, G - 7, "#2f7d3c"); // 잔디 경계
   // 베이스 (오른쪽)
   const bx = rp.k === "steal" ? 104 : 112;
   for (let x = bx - 4; x <= bx + 4; x++) {
@@ -62,7 +75,6 @@ function mgrReplayBg(rp) {
     g.px(x, G, "#d9d9d9");
   }
   if (rp.k !== "steal") for (let x = 0; x < bx; x++) if (x % 2 === 0) g.px(x, G + 2, "rgba(255,255,255,0.7)"); // 1루 파울 라인
-  return c;
 }
 
 // 시점 t(0~1) 장면. 발이 tf, 공이 tb 에 베이스 도착

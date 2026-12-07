@@ -158,7 +158,7 @@ function mgrDraftTake(mgr, team, p) {
   p.rk = mgr.year; // 올해 뽑은 신인은 바로 방출하지 않음
   p.dr = slot.rd + 1;
   team.players.push(p);
-  O.dlog.push({ rd: slot.rd, n: O.di + 1, t: team.name, name: p.name, pos: p.pos, sch: p.sch, mine: team.name === mgr.team, id: p.id });
+  O.dlog.push({ rd: slot.rd, n: O.di + 1, t: team.name, name: p.name, pos: mgrPos(p), sch: p.sch, mine: team.name === mgr.team, id: p.id });
   O.di++;
 }
 
@@ -184,7 +184,7 @@ function mgrDraftEnd(mgr) {
 // 후보 줄 글 (스카우트 리포트)
 function mgrProspectLine(mgr, p) {
   const pot = mgrPotSeen(mgr, p, false);
-  return `${p.sch} · ${p.pos} · 만 ${p.age}세 · 능력 ${mgrSeen(mgr, p, false)} · 잠재력 ${"★".repeat(pot.stars)}${"☆".repeat(5 - pot.stars)} ${pot.label} · ${p.note}`;
+  return `${p.sch} · ${mgrPos(p)} · 만 ${p.age}세 · 능력 ${mgrSeen(mgr, p, false)} · 잠재력 ${"★".repeat(pot.stars)}${"☆".repeat(5 - pot.stars)} ${pot.label} · ${p.note}`;
 }
 
 // 카드에 띄울 후보: 우리 눈 기준 상위 + 투수·타자 한 명씩은 꼭
@@ -222,7 +222,7 @@ function mgrDraftAsk(mgr) {
   if (recent.length)
     text += `<ul class="mgr-draft-log">${recent.map((x) => `<li>${x.n}순위 ${mgrShort(x.t)} · <b>${x.name}</b> <small>${x.sch} ${x.pos}</small></li>`).join("")}</ul>`;
   text += `<p class="small">스카우트 팀 리포트예요. ★은 우리 스카우트 의견이라 틀릴 수 있어요. 고교 선수는 몇 년 키워야 하고, 대학 선수는 빨리 올라오지만 덜 커요.</p>`;
-  const opts = cands.map((p) => ({ id: `p${p.id}`, label: `${p.name} (${p.pos})`, detail: mgrProspectLine(mgr, p) }));
+  const opts = cands.map((p) => ({ id: `p${p.id}`, label: `${p.name} (${mgrPos(p)})`, detail: mgrProspectLine(mgr, p) }));
   const down = mgrDraftDown(mgr);
   if (down)
     opts.push({
@@ -264,7 +264,7 @@ MGR_HANDLERS.dpick = (mgr, item, opt) => {
     const real = mgrPotSeen(mgr, p, true); // 데려와서 다시 보니 (우리 선수는 덜 틀림)
     res = {
       title: `${n}순위 지명: ${p.name}`,
-      text: `${p.sch} ${p.pos}. 스카우트 코멘트: "${p.note}". 입단하면 우리 코치진이 다시 봐요 (지금 평가 ${real.text}).`,
+      text: `${p.sch} ${mgrPos(p)}. 스카우트 코멘트: "${p.note}". 입단하면 우리 코치진이 다시 봐요 (지금 평가 ${real.text}).`,
       tone: "good",
     };
   }

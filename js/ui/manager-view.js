@@ -80,13 +80,16 @@ function mgrAliasDom(root) {
   }
 }
 
+// 도트 구장을 먼저 그려 두고, 3D 가 준비되면 덮음 (park3d.js). data-v: front(프런트) · live(경기 중 개입)
 function mgrPaintParks(root) {
   for (const c of root.querySelectorAll("canvas.mgr-park")) {
+    const team = MGR_KBO[Number(c.dataset.k)];
     try {
-      pxParkCanvas(c, MGR_KBO[Number(c.dataset.k)], "KBO", 3);
+      pxParkCanvas(c, team, "KBO", c.dataset.v ? 6 : 3);
     } catch (e) {
       console.error("구장 그리기 실패 (pixel-park.js)", e);
     }
+    if (c.dataset.v && typeof p3dPaint === "function") p3dPaint(c, team, c.dataset.v, c.dataset.b || "");
   }
 }
 

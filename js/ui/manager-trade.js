@@ -13,7 +13,7 @@ function mgrDealReset(team) {
 // 담은 선수 칩 하나
 function mgrDealChip(mgr, p, side) {
   const own = side === "give";
-  return `<span class="mgr-chip">${p.name} <small>${p.pos} · ${p.age}세 · ${mgrSeen(mgr, p, own)} · ${fmtMoney(p.sal)}</small><button class="mini secondary" data-act="dealPick" data-side="${side}" data-id="${p.id}">✕</button></span>`;
+  return `<span class="mgr-chip">${p.name} <small>${mgrPos(p)} · ${p.age}세 · ${mgrSeen(mgr, p, own)} · ${fmtMoney(p.sal)}</small><button class="mini secondary" data-act="dealPick" data-side="${side}" data-id="${p.id}">✕</button></span>`;
 }
 
 // 표 오른쪽 담기 버튼

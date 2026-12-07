@@ -143,8 +143,8 @@ function mgrGmCapDeal(mgr, my, p, cap, ret) {
     }
     mgrCoachLineup(to);
     mgrTradeLog(mgr, my, [p.name], to, back ? [back.name] : ["현금"]);
-    const how = `${back ? `${back.name} (${back.pos}, 만 ${back.age}세) 받음` : "현금 트레이드"}${kept ? `, 연봉 ${fmtMoney(kept)} 보조` : ""}`;
-    return `💼 단장 샐러리캡 정리: ${p.name} (${p.pos}, 연봉 ${fmtMoney(p.sal)}) → ${mgrShort(to.name)}, ${how}`;
+    const how = `${back ? `${back.name} (${mgrPos(back)}, 만 ${back.age}세) 받음` : "현금 트레이드"}${kept ? `, 연봉 ${fmtMoney(kept)} 보조` : ""}`;
+    return `💼 단장 샐러리캡 정리: ${p.name} (${mgrPos(p)}, 연봉 ${fmtMoney(p.sal)}) → ${mgrShort(to.name)}, ${how}`;
   }
   return "";
 }
@@ -181,7 +181,7 @@ function mgrGmCapFit(mgr) {
       const p = order.find((q) => !(q.fa && q.yrs > 0) && !mgrTradeHole(my, [q], []));
       if (p) {
         mgrWaive(mgr, my, p); // waiver.js
-        line = `💼 단장 샐러리캡 정리: ${p.name} (${p.pos}, 연봉 ${fmtMoney(p.sal)}) 재계약 포기, 웨이버 공시`;
+        line = `💼 단장 샐러리캡 정리: ${p.name} (${mgrPos(p)}, 연봉 ${fmtMoney(p.sal)}) 재계약 포기, 웨이버 공시`;
       }
     }
     if (!line) break;

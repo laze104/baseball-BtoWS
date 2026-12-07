@@ -128,7 +128,7 @@ MGR_TABS.dev = (mgr) => {
     ? `<ul class="mgr-list">${army
         .map(
           (a) =>
-            `<li>${a.kind === "sangmu" ? "🎖️ 상무" : "🪖 현역"} · <b>${a.p.name}</b> (${a.p.pos}, 만 ${a.p.age}세, 능력 ${mgrOvr(a.p)}) · ${a.y}년 올스타 휴식기 복귀${
+            `<li>${a.kind === "sangmu" ? "🎖️ 상무" : "🪖 현역"} · <b>${a.p.name}</b> (${mgrPos(a.p)}, 만 ${a.p.age}세, 능력 ${mgrOvr(a.p)}) · ${a.y}년 올스타 휴식기 복귀${
               a.kind === "sangmu" && mgrFarmText(a.p)
                 ? `<br><small>올해 상무 (퓨처스 북부 ${mgrFutRankOf(mgr, "상무").rank}위): ${mgrFarmText(a.p)}</small>`
                 : ""
@@ -147,7 +147,7 @@ function mgrWinterHtml(mgr) {
   const list = mgrEduList(mgr);
   let html = `<h3>🇯🇵 미야자키 교육리그 <small>${list.length}/${MGR_EDU.max}명${O.edu ? "" : " · 코치진 명단"}</small></h3>`;
   html += list.length
-    ? `<ul class="mgr-list">${list.map((p) => `<li><b>${p.name}</b> (${p.pos}, 만 ${p.age}세, 능력 ${mgrOvr(p)}, ${p.lv === 1 ? "1군" : "2군"}) <button class="mini secondary" data-act="edu" data-id="${p.id}">빼기</button></li>`).join("")}</ul>`
+    ? `<ul class="mgr-list">${list.map((p) => `<li><b>${p.name}</b> (${mgrPos(p)}, 만 ${p.age}세, 능력 ${mgrOvr(p)}, ${p.lv === 1 ? "1군" : "2군"}) <button class="mini secondary" data-act="edu" data-id="${p.id}">빼기</button></li>`).join("")}</ul>`
     : `<p class="small">보낼 선수가 없어요.</p>`;
   html += `<p class="small">일본 미야자키 피닉스 교육리그에서 NPB 2군·사회인 팀과 3주 동안 실전을 뛰어요. 만 ${MGR_EDU.age}세 이하 국내 선수를 ${MGR_EDU.max}명까지 보낼 수 있고, 잠재력이 많이 남은 선수일수록 크게 커요. 위 유망주 표의 '교육리그' 버튼으로 넣고 빼요. 안 건드리면 코치진이 2군 유망주 위주로 골라요. 드물게 다쳐서 돌아오기도 해요.</p>`;
   const key = O.fin;

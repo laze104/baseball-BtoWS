@@ -565,7 +565,7 @@ function mgrUlsanSign(mgr, id) {
   p.mood = 70; // 다시 프로 유니폼
   my.players.push(p);
   mgrUlsanTop(mgr, F.ulsan);
-  const text = `${p.name} (${p.pos}, 만 ${p.age}세) 영입. 단장이 연봉 ${fmtMoney(p.sal)}에 계약했어요. 2군에서 시작해요.${cut ? ` 자리를 만들려고 ${cut.name}${josaOf(cut.name, "을")} 방출했고, 울산이 데려갔어요.` : ""}`;
+  const text = `${p.name} (${mgrPos(p)}, 만 ${p.age}세) 영입. 단장이 연봉 ${fmtMoney(p.sal)}에 계약했어요. 2군에서 시작해요.${cut ? ` 자리를 만들려고 ${cut.name}${josaOf(cut.name, "을")} 방출했고, 울산이 데려갔어요.` : ""}`;
   mgrMail(mgr, `울산 웨일즈 ${p.name} 영입`, text, "front");
   return { ok: true, text };
 }

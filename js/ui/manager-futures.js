@@ -99,7 +99,7 @@ function mgrFutHtml(mgr, my) {
   html += `<div class="mgr-scroll"><table class="mgr-table"><tr><th>이름</th><th></th><th>자리</th><th>나이</th><th>능력</th><th>퓨처스</th></tr>${ul
     .map(
       (p) =>
-        `<tr><td class="name">${p.name}</td><td><button class="mini" data-act="ulsan" data-id="${p.id}">영입</button></td><td>${p.pos}</td><td>${p.age}</td><td><b>${mgrSeen(mgr, p, false)}</b></td><td>${
+        `<tr><td class="name">${p.name}</td><td><button class="mini" data-act="ulsan" data-id="${p.id}">영입</button></td><td>${mgrPos(p)}</td><td>${p.age}</td><td><b>${mgrSeen(mgr, p, false)}</b></td><td>${
           p.fline && (p.bat ? p.fline.PA : p.fline.outs) ? mgrFutLineText(p.bat, p.fline) : "-"
         }</td></tr>`,
     )
@@ -133,7 +133,7 @@ MGR_ACTS.ulsan = (mgr, d) => {
   if (cut && !d.sure) {
     askConfirm({
       title: `${p.name} 영입`,
-      text: `선수단 ${MGR_RULES.squad}명이 꽉 차서 2군 ${cut.pos} ${cut.name}(만 ${cut.age}세)${josaOf(cut.name, "을")} 방출해야 해요. 그래도 데려올까요?`,
+      text: `선수단 ${MGR_RULES.squad}명이 꽉 차서 2군 ${mgrPos(cut)} ${cut.name}(만 ${cut.age}세)${josaOf(cut.name, "을")} 방출해야 해요. 그래도 데려올까요?`,
       ok: "영입하기",
     }).then((ok) => {
       if (ok && mgrCur) mgrAfterAct(MGR_ACTS.ulsan(mgrCur, { ...d, sure: "1" }));
@@ -144,3 +144,4 @@ MGR_ACTS.ulsan = (mgr, d) => {
   mgrNote = { title: r.ok ? "울산 선수 영입" : "영입할 수 없어요", text: r.text, tone: r.ok ? "good" : "bad" };
 };
 MGR_ACTS.milLock = (mgr, d) => mgrMilLock(mgr, Number(d.id));
+MGR_ACTS.ofTrain = (mgr, d) => mgrOfTrainSet(mgr, Number(d.id), d.to); // outfield.js

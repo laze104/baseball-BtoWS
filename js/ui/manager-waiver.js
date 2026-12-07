@@ -29,7 +29,7 @@ function mgrWaiverHtml(mgr, my) {
   html += `<div class="mgr-scroll"><table class="mgr-table"><tr><th>이름</th><th></th><th>자리</th><th>나이</th><th>능력</th><th>연봉</th><th>원소속</th></tr>${shown
     .map(
       (w) =>
-        `<tr class="${w.claim ? "mine" : ""}"><td class="name">${w.p.name}</td><td>${btn(w)}</td><td>${w.p.pos}</td><td>${w.p.age}</td><td><b>${mgrSeen(mgr, w.p, w.from === my.name)}</b></td><td>${fmtMoney(w.p.sal)}</td><td>${mgrShort(w.from)}</td></tr>`,
+        `<tr class="${w.claim ? "mine" : ""}"><td class="name">${w.p.name}</td><td>${btn(w)}</td><td>${mgrPos(w.p)}</td><td>${w.p.age}</td><td><b>${mgrSeen(mgr, w.p, w.from === my.name)}</b></td><td>${fmtMoney(w.p.sal)}</td><td>${mgrShort(w.from)}</td></tr>`,
     )
     .join("")}</table></div>`;
   if (list.length > shown.length) html += `<p class="small">그 밖에 ${list.length - shown.length}명은 눈여겨볼 만한 선수가 아니라 줄였어요.</p>`;

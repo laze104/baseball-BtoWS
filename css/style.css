@@ -5057,6 +5057,37 @@ canvas.av,
   border-radius: 10px;
   margin: 6px 0 8px;
 }
+/* 3D 홈구장 (ui/park3d.js). 도트 그림이 먼저 깔리고 3D 가 오면 덮음 */
+.mgr-park.mgr-park-front {
+  aspect-ratio: 960 / 420;
+  cursor: grab;
+  touch-action: pan-y; /* 세로 스크롤은 페이지, 가로 끌기는 회전 */
+  border: 1px solid var(--edge);
+  background: var(--panel2);
+}
+.mgr-park.mgr-park-front.is-drag {
+  cursor: grabbing;
+}
+.mgr-park.mgr-park-front:focus-visible {
+  outline: 2px solid var(--gold, #f0b83c);
+  outline-offset: 2px;
+}
+/* 경기 중 개입: 밤 경기 구장이 위에 깔리고 점수판이 아랫부분에 걸침 */
+.mgr-live {
+  position: relative;
+}
+.mgr-park.mgr-live-bg {
+  aspect-ratio: 960 / 400;
+  margin: 0 0 -56px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
+}
+.mgr-live-bg + .mgr-scroll {
+  position: relative;
+}
+.mgr-live-bg + .mgr-scroll .mgr-live-board {
+  backdrop-filter: blur(6px);
+}
 .mgr-dr,
 .mgr-own {
   margin: 10px 0;
@@ -5422,4 +5453,80 @@ details.side-std summary {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+/* v2.2 직접 승부 카메라 시점: 타석 = 포수 뒤, 마운드 = 중계 (clutch-play.js cpLayout 이 자리 잡음) */
+.cp-field.cp-cam {
+  height: auto;
+  aspect-ratio: 16 / 10;
+  background: linear-gradient(180deg, #0d1a26 0%, #1c4a2d 100%);
+}
+.cp-cam .cp-mound,
+.cp-cam .cp-box {
+  bottom: auto;
+  right: auto;
+  width: auto;
+  aspect-ratio: 32 / 52;
+  transform: translateX(-50%);
+}
+.cp-cam .cp-park.is-3d {
+  opacity: 1;
+  image-rendering: auto;
+}
+.cp-cam .cp-plate {
+  height: 3px;
+  transform: translateY(-50%);
+}
+.cp-cam .cp-zone {
+  border-width: 1.5px;
+}
+.cp-cam.bat .cp-box,
+.cp-cam.pit .cp-mound {
+  z-index: 2;
+}
+.cp-cam.bat .cp-ball {
+  z-index: 3;
+}
+.cp-view {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  z-index: 3;
+  padding: 1px 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.75);
+  background: rgba(0, 0, 0, 0.4);
+}
+.cp-cam .cp-catch,
+.cp-cam .cp-ump {
+  position: absolute;
+  width: auto;
+  aspect-ratio: 32 / 52;
+  transform: translateX(-50%);
+  image-rendering: pixelated;
+}
+/* v2.2 타구 카메라: 공 그림자·결과 글 */
+.cp-shadow {
+  position: absolute;
+  z-index: 1;
+  width: 12px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%);
+}
+.cp-ball.hit {
+  z-index: 3;
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.35),
+    0 0 10px rgba(255, 255, 255, 0.8);
+}
+.cp-field.hit .cp-tag {
+  font-size: 22px;
+}
+.cp-field.hit-ok .cp-tag {
+  color: var(--gold2);
+}
+.cp-field.hit-out .cp-tag {
+  color: #ffffff;
 }

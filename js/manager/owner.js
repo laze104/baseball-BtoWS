@@ -204,7 +204,7 @@ function mgrOwnerMonth(mgr) {
   else if (kind === "meddle")
     ask(
       `🏢 [구단주] "${idle.name} 왜 안 씁니까?"`,
-      `구단주가 단장을 통해 물어 왔어요. 연봉 ${fmtMoney(idle.sal)}짜리 ${idle.name}(${idle.pos})이 왜 경기에 안 나오냐고요. 프런트가 큰돈 들인 선수라 신경 쓰는 눈치예요.`,
+      `구단주가 단장을 통해 물어 왔어요. 연봉 ${fmtMoney(idle.sal)}짜리 ${idle.name}(${mgrPos(idle)})이 왜 경기에 안 나오냐고요. 프런트가 큰돈 들인 선수라 신경 쓰는 눈치예요.`,
       [
         { id: "obey", label: "다음 달부터 쓰겠다고 한다", detail: "구단주는 만족. 지금 주전은 서운해해요" },
         { id: "refuse", label: '"기용은 감독 몫입니다"', detail: "선수단은 감독을 믿지만 구단주는 불쾌해해요" },

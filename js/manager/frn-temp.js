@@ -20,7 +20,7 @@ function mgrFrnTmpMonth(mgr, team, notes) {
     if (p.frn && !p.tmp && p.il && p.inj >= MGR_FRN_TMP.minInj && !mgrFrnTmpOf(team, p) && S.mi <= MGR_FRN_SWAP.lastMi) {
       const t = mgrFrnTmpSign(mgr, team, p);
       notes.push(
-        `🛬 ${mgrJ(p.name, "이")} ${Math.ceil(p.inj)}달 넘게 빠져서 단장이 부상 대체 외국인 ${mgrJ(t.name, "을")} 데려왔어요. (${t.pos}, 만 ${t.age}세, 한 달 10만 달러) ${mgrJ(p.name, "이")} 돌아오면 둘 중 누구와 갈지 정해요.`,
+        `🛬 ${mgrJ(p.name, "이")} ${Math.ceil(p.inj)}달 넘게 빠져서 단장이 부상 대체 외국인 ${mgrJ(t.name, "을")} 데려왔어요. (${mgrPos(t)}, 만 ${t.age}세, 한 달 10만 달러) ${mgrJ(p.name, "이")} 돌아오면 둘 중 누구와 갈지 정해요.`,
       );
     }
     // 2. 원래 선수가 회복 → 고르기

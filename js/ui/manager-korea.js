@@ -13,7 +13,7 @@ function mgrNatPickHtml(mgr, q) {
   const mine = (x) => (x.t && x.t.name === mgr.team ? ` class="mine"` : "");
   const wild = (x) => (T.key === "ag" && !mgrNatYoung("ag", x.p) ? " 🃏" : "");
   const row = (x, on) =>
-    `<tr${mine(x)}><td class="name">${x.p.name}${wild(x)}</td><td><button class="mini${on ? " secondary" : ""}" data-act="natTog" data-id="${x.p.id}">${on ? "빼기" : "넣기"}</button></td><td>${x.p.pos}</td><td>${x.p.age}</td><td><b>${mgrOvr(x.p)}</b></td><td>${from(x)}</td></tr>`;
+    `<tr${mine(x)}><td class="name">${x.p.name}${wild(x)}</td><td><button class="mini${on ? " secondary" : ""}" data-act="natTog" data-id="${x.p.id}">${on ? "빼기" : "넣기"}</button></td><td>${mgrPos(x.p)}</td><td>${x.p.age}</td><td><b>${mgrOvr(x.p)}</b></td><td>${from(x)}</td></tr>`;
   const table = (list, on) =>
     `<div class="mgr-scroll"><table class="mgr-table"><tr><th>이름</th><th></th><th>자리</th><th>나이</th><th>능력</th><th>소속</th></tr>${list.map((x) => row(x, on)).join("")}</table></div>`;
   const by = (a, b) => mgrOvr(b.p) - mgrOvr(a.p);

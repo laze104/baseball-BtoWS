@@ -78,7 +78,8 @@ function mgrRainMonth(mgr, pct) {
     }
     if (!mine || (!R && !dh)) continue;
     let line = `☔ ${m}월 우천 취소 ${R}경기`;
-    if (m === 9) line = `🗓️ 9월 잔여 경기 일정: 더블헤더 ${dh}번${R ? ` (이달 우천 취소 ${R}경기 포함)` : ""}${t.extra ? `, ${t.extra}경기는 10월 초 예비일에` : ""}`;
+    if (m === 9)
+      line = `🗓️ 9월 잔여 경기 일정: 더블헤더 ${dh}번${R ? ` (이달 우천 취소 ${R}경기 포함)` : ""}${t.extra ? `, ${t.extra}경기는 10월 초 예비일에` : ""}`;
     else if (R) line += dh ? ` · 그중 ${dh}경기는 이달 더블헤더로, ${R - dh}경기는 9월로 밀림` : " · 전부 9월 잔여 경기로 밀림";
     if (dh) line += ` · 더블헤더 2차전은 ${{ spot: `대체 선발${spot ? ` ${spot.name}` : ""}`, pen: "불펜 총동원", rest: "주전 휴식 라인업" }[dp]}`;
     if (plan === "ace" && R >= 2) line += ` · 비 온 날 덕에 에이스 ${sps[0] ? sps[0].name : ""} 당겨 씀`;
@@ -186,7 +187,7 @@ function mgrCaptainAsk(mgr, why) {
   const opts = cands.map((c) => ({
     id: `c${c.p.id}`,
     label: `${tag[c.key]}: ${c.p.name}`,
-    detail: `${c.p.pos} · 만 ${c.p.age}세 · ${yrs(c.p)}${c.key === "young" ? " · 고참들이 서운해할 수 있어요" : ""}`,
+    detail: `${mgrPos(c.p)} · 만 ${c.p.age}세 · ${yrs(c.p)}${c.key === "young" ? " · 고참들이 서운해할 수 있어요" : ""}`,
   }));
   opts.push({ id: "vote", label: "선수단 투표에 맡긴다", detail: "선수들이 직접 뽑아요. 누가 될지는 몰라요" });
   const text = {

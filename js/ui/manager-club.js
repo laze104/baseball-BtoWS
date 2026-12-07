@@ -10,7 +10,7 @@ function mgrClubHtml(mgr, my) {
   // 홈구장
   const pk = mgrPark(my);
   const pct = (v) => (v === 1 ? "보통" : `${v > 1 ? "+" : ""}${Math.round((v - 1) * 100)}%`);
-  html += `<h3>🏟️ 홈구장 <small>${pk.name}</small></h3><canvas class="mgr-park" width="480" height="120" data-k="${MGR_KBO.indexOf(my.name)}" aria-hidden="true"></canvas><p class="small">${pk.note}. 홈런 ${pct(pk.hr)} · 득점 ${pct(pk.run)}. 홈경기가 절반이라 기록엔 반쯤 반영되고, WAR는 구장 보정이 된 값이에요.</p>`;
+  html += `<h3>🏟️ 홈구장 <small>${pk.name}</small></h3><canvas class="mgr-park mgr-park-front" width="960" height="420" data-k="${MGR_KBO.indexOf(my.name)}" data-v="front" tabindex="0" aria-label="${pk.name} 3D. 드래그하거나 좌우 화살표로 돌려 볼 수 있어요"></canvas><p class="small">${pk.note}. 홈런 ${pct(pk.hr)} · 득점 ${pct(pk.run)}. 홈경기가 절반이라 기록엔 반쯤 반영되고, WAR는 구장 보정이 된 값이에요.</p>`;
 
   // 샐러리캡과 외국인 총액
   const pay = mgrPayroll(my);
@@ -63,7 +63,7 @@ function mgrClubHtml(mgr, my) {
     html += `<h3>✈️ KBO 출신 해외파 <small>${ab.length}명</small></h3><ul class="mgr-list">${ab
       .map(
         (a) =>
-          `<li><b>${a.p.name}</b> ${a.team} <small>(${mgrShort(a.from)} 출신, ${a.y + 1}년부터, ${a.p.pos}, 만 ${a.p.age}세${a.stat ? `, ${a.stat}` : ""})</small>${a.from === my.name ? ' <span class="pot">우리 보류권</span>' : ""}</li>`,
+          `<li><b>${a.p.name}</b> ${a.team} <small>(${mgrShort(a.from)} 출신, ${a.y + 1}년부터, ${mgrPos(a.p)}, 만 ${a.p.age}세${a.stat ? `, ${a.stat}` : ""})</small>${a.from === my.name ? ' <span class="pot">우리 보류권</span>' : ""}</li>`,
       )
       .join("")}</ul><p class="small">돌아올 땐 원소속 구단이 먼저 협상해요 (보류권).</p>`;
   }

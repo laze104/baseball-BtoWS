@@ -284,7 +284,7 @@ function mgrMilReturn(mgr) {
       p.mood = 62;
       if (a.kind === "army") for (const k of Object.keys(p.stats)) p.stats[k] = clamp(p.stats[k] - 2, 20, 99);
       team.players.push(p);
-      if (team.name === mgr.team) lines.push(`🎖️ ${p.name} ${a.kind === "sangmu" ? "상무" : "현역"} 전역, 2군 합류 (${p.pos}, 능력 ${mgrOvr(p)})`);
+      if (team.name === mgr.team) lines.push(`🎖️ ${p.name} ${a.kind === "sangmu" ? "상무" : "현역"} 전역, 2군 합류 (${mgrPos(p)}, 능력 ${mgrOvr(p)})`);
     }
   }
   return lines;

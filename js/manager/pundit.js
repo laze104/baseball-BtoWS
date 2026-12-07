@@ -64,7 +64,7 @@ function mgrAlumniAdd(mgr, team, p) {
   );
   if (war < 12 || p.frn) return;
   if (!mgr.alumni) mgr.alumni = [];
-  mgr.alumni.push({ name: p.name, bat: p.bat, pos: p.pos, team: team.name, war, y: mgr.year });
+  mgr.alumni.push({ name: p.name, bat: p.bat, pos: mgrPos(p), team: team.name, war, y: mgr.year });
   if (mgr.alumni.length > 20) mgr.alumni.shift();
 }
 

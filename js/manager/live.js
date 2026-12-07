@@ -592,17 +592,17 @@ function mgrLiveRevAsk(mgr, L) {
   const c = L.close;
   const mineOff = mgrLiveOff(L) === L[L.me];
   const what = {
-    out1: `${c.n} 1루에서 아웃 판정. 느린 화면으로는 발이 먼저 닿은 것 같기도 해요`,
-    safe1: `${c.n} 내야안타, 1루 세이프 판정. 공이 먼저 들어간 것 같기도 해요`,
-    steal: `${c.n} 2루 도루 태그 아웃 판정. 손이 먼저 들어간 것 같기도 해요`,
+    out1: `${c.n} 1루에서 아웃 판정. 더그아웃에서 보기엔 발이 먼저 닿은 것 같기도 해요`,
+    safe1: `${c.n} 내야안타, 1루 세이프 판정. 더그아웃에서 보기엔 공이 먼저 들어간 것 같기도 해요`,
+    steal: `${c.n} 2루 도루 태그 아웃 판정. 더그아웃에서 보기엔 손이 먼저 들어간 것 같기도 해요`,
   }[c.kind];
   const hint = c.wrong ? (Math.random() < 0.7 ? "번복될 것 같아요" : "반반이에요") : Math.random() < 0.6 ? "원심 유지 같아요" : "반반이에요";
   const keep = L.log.slice(-4);
   let text = `<div class="mgr-live">${mgrLiveBoard(L)}`;
   if (keep.length) text += `<ul class="mgr-live-log">${keep.map((x) => `<li>${x.t}</li>`).join("")}</ul>`;
   text += `<p class="mgr-live-now"><b>📺 ${mgrLiveHalfName(L)} 접전</b> · ${mineOff ? "🏏 우리 공격" : "🧤 우리 수비"}</p>`;
-  text += mgrReplayHtml(mgrReplayData(L, c)); // 느린 화면 도트 리플레이 (ui/manager-replay.js)
-  text += `<p>${what}. 전력분석팀: "${hint}"</p><p class="small">비디오 판독은 한 경기 ${MGR_REV.n}번까지 신청할 수 있어요. 두 번 다 번복되면 한 번 더 생겨요. 지금 남은 기회 ${L.rev}번.</p></div>`;
+  // v2.2: 느린 화면은 신청한 뒤에만 보여 줌 (실제 KBO도 판독 센터 화면은 신청해야 나옴). 여기선 전력분석팀 말만 듣고 정함
+  text += `<p>${what}. 전력분석팀: "${hint}"</p><p class="small">느린 화면은 판독을 신청해야 볼 수 있어요. 비디오 판독은 한 경기 ${MGR_REV.n}번까지 신청할 수 있어요. 두 번 다 번복되면 한 번 더 생겨요. 지금 남은 기회 ${L.rev}번.</p></div>`;
   L.log = [];
   mgrAsk(
     mgr,
@@ -685,7 +685,7 @@ function mgrLiveAsk(mgr, L, kind) {
     ...[0, 1, 2].map((k) => L.log.length - 1 - k).filter((k) => k >= 0),
   ]);
   const log = L.log.filter((x, k) => keep.has(k));
-  let text = `<div class="mgr-live">${mgrLiveBoard(L)}`;
+  let text = `<div class="mgr-live">${p3dLiveBgHtml(L)}${mgrLiveBoard(L)}`; // 홈구장 밤 경기 배경 (ui/park3d.js)
   if (log.length) text += `<ul class="mgr-live-log">${log.map((x) => `<li>${x.t}</li>`).join("")}</ul>`;
   text += `<p class="mgr-live-now"><b>${head}</b> · ${kind === "off" ? "🏏 우리 공격" : "🧤 우리 수비"}</p>`;
   text += `<p class="small">타석 ${bat.n} (${today}) · 마운드 ${def.pit.n} (투구 수 ${def.pc}개)</p></div>`;

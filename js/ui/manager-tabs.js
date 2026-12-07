@@ -65,6 +65,7 @@ function mgrPlayerDetail(mgr, p, own) {
     const deal =
       (p.frn ? "1년 계약" : p.fa ? `FA 계약 ${Math.max(1, p.yrs)}년 남음` : left > 0 ? `FA 자격까지 ${left}시즌` : "올겨울 FA 자격") + mgrRegText(mgr, p);
     html += `<p class="small">연봉 ${fmtMoney(p.sal)} · ${deal} · 기분 ${mgrFace(p.mood)}${p.frn ? "" : ` · 병역 ${mgrMilText(mgr, p)}`}${p.intl ? ` · 🇰🇷 국가대표 ${p.intl}회` : ""}${p.late === mgr.year ? " · ⏰ 캠프 지각 합류" : ""} ${mgrMilButtons(mgr, p)} ${mgrWaiveButton(mgr, p)}</p>`;
+    html += mgrOfTrainHtml(mgr, p); // outfield.js: 외야 포지션 전환
   } else html += `<p class="small">다른 구단 선수라 세부 능력치는 볼 수 없어요. 능력 숫자는 우리 스카우트가 본 범위예요.</p>`;
   html += `<p class="small">🔭 ${own ? "전력분석팀" : "스카우트"} 잠재력 평가: ${mgrPotText(mgr, p, own)} <small>(의견일 뿐이라 틀릴 수 있어요)</small></p>`;
   if (p.futT && p.futT.length) html += `<p class="small">🏅 ${p.futT.join(" · ")}</p>`;
@@ -103,7 +104,7 @@ function mgrPlayerTable(mgr, team, list, own, extra) {
   const cols = 5 + (own ? 1 : 0) + more.length + lead.length;
   let html = `<div class="mgr-scroll"><table class="mgr-table"><tr><th>이름</th>${lead.map((c) => `<th>${c.th}</th>`).join("")}<th>자리</th><th>나이</th><th>능력</th>${own ? "<th>기분</th>" : ""}<th>올해</th>${more.map((c) => `<th>${c.th}</th>`).join("")}</tr>`;
   for (const p of list) {
-    html += `<tr class="${mgrPick === p.id ? "open" : ""}" data-act="open" data-id="${p.id}"><td class="name">${p.name}${mgrTags(team, p, own)}</td>${lead.map((c) => `<td>${c.td(p)}</td>`).join("")}<td>${p.pos}</td><td>${p.age}</td><td><b>${mgrSeen(mgr, p, own)}</b></td>${
+    html += `<tr class="${mgrPick === p.id ? "open" : ""}" data-act="open" data-id="${p.id}"><td class="name">${p.name}${mgrTags(team, p, own)}</td>${lead.map((c) => `<td>${c.td(p)}</td>`).join("")}<td>${mgrPos(p)}</td><td>${p.age}</td><td><b>${mgrSeen(mgr, p, own)}</b></td>${
       own ? `<td>${mgrFace(p.mood)}</td>` : ""
     }<td>${mgrShortLine(p)}</td>${more.map((c) => `<td>${c.td(p)}</td>`).join("")}</tr>`;
     if (mgrPick === p.id) html += `<tr class="mgr-detail"><td colspan="${cols}">${mgrPlayerDetail(mgr, p, own)}</td></tr>`;

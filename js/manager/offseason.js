@@ -126,7 +126,7 @@ function mgrStartOffseason(mgr) {
       if (p.age >= 41 || (p.age >= 36 && ovr < 56 && Math.random() < 0.6) || (p.age >= 38 && Math.random() < 0.35)) {
         out();
         mgrAlumniAdd(mgr, team, p); // pundit.js: 이름난 선수는 나중에 해설위원 후보
-        if (mine) retired.push(`${p.name} (${p.pos}, 만 ${p.age}세)`);
+        if (mine) retired.push(`${p.name} (${mgrPos(p)}, 만 ${p.age}세)`);
         continue;
       }
       if (p.fa) p.yrs--;
@@ -156,7 +156,7 @@ function mgrStartOffseason(mgr) {
   const extra = [...mgrCoachWinter(mgr), ...mgrAbroadWinter(mgr), ...mgrYsWinter(mgr), ...mgrFutWinter(mgr)]; // futures.js: 울산·상무 명단
   mgr.fa.sort((a, b) => mgrOvr(b.p) - mgrOvr(a.p));
   const lines = [
-    `🧳 FA 시장에 ${mgr.fa.length}명이 나왔어요.${mgr.fa.length ? ` 최대어는 ${mgr.fa[0].p.name} (${mgr.fa[0].p.pos}, ${mgrShort(mgr.fa[0].from)}).` : ""}`,
+    `🧳 FA 시장에 ${mgr.fa.length}명이 나왔어요.${mgr.fa.length ? ` 최대어는 ${mgr.fa[0].p.name} (${mgrPos(mgr.fa[0].p)}, ${mgrShort(mgr.fa[0].from)}).` : ""}`,
   ];
   if (retired.length) lines.push(`👋 은퇴: ${retired.join(", ")}`);
   lines.push(...extra);
@@ -443,7 +443,7 @@ function mgrSignTradeIn(mgr, pid) {
     back.lv = 2;
     back.mood = 55;
     from.players.push(back);
-    text += ` 대가로 ${mgrJ(back.name, "이")} (${back.pos}, 만 ${back.age}세) ${mgrJ(mgrShort(f.from), "으로")} 갔어요. 보상선수는 없어요.`;
+    text += ` 대가로 ${mgrJ(back.name, "이")} (${mgrPos(back)}, 만 ${back.age}세) ${mgrJ(mgrShort(f.from), "으로")} 갔어요. 보상선수는 없어요.`;
   }
   mgrFixLineup(my);
   mgrTradeLog(mgr, from, [p.name], my, back ? [back.name] : []);
@@ -473,7 +473,7 @@ function mgrSignTradeOut(mgr, pid) {
   p.lv = 1;
   mgrFixLineup(my);
   mgrTradeLog(mgr, my, [p.name], to, [offer.name]);
-  const text = `${mgrJ(p.name, "와")} ${p.yrs}년 ${fmtMoney(p.sal)}에 계약한 뒤 ${mgrJ(mgrShort(to.name), "으로")} 보냈어요. 받아 온 선수: ${offer.name} (${offer.pos}, 만 ${offer.age}세, 능력 ${mgrOvr(offer)}).`;
+  const text = `${mgrJ(p.name, "와")} ${p.yrs}년 ${fmtMoney(p.sal)}에 계약한 뒤 ${mgrJ(mgrShort(to.name), "으로")} 보냈어요. 받아 온 선수: ${offer.name} (${mgrPos(offer)}, 만 ${offer.age}세, 능력 ${mgrOvr(offer)}).`;
   mgrMail(mgr, `사인앤트레이드: ${p.name} → ${mgrShort(to.name)}`, text, "front");
   return { ok: true, text };
 }
@@ -538,10 +538,11 @@ function mgrDraft2(mgr, order) {
       p.focus = undefined;
       p.mate = false;
       all.push(`${rd + 1}R ${mgrShort(team.name)} ← ${p.name} (${mgrShort(t.name)})`);
-      if (mine) news.push(`🎯 2차 드래프트 ${rd + 1}라운드: ${p.name} (${p.pos}, 만 ${p.age}세, ${mgrShort(t.name)}) · 양도금 ${fmtMoney(MGR_DRAFT2.fee[rd])}`);
+      if (mine)
+        news.push(`🎯 2차 드래프트 ${rd + 1}라운드: ${p.name} (${mgrPos(p)}, 만 ${p.age}세, ${mgrShort(t.name)}) · 양도금 ${fmtMoney(MGR_DRAFT2.fee[rd])}`);
       else if (my && t === my)
         news.push(
-          `😢 2차 드래프트로 ${p.name} (${p.pos}, 만 ${p.age}세) ${mgrJ(mgrShort(team.name), "이")} 지명해 갔어요 · 양도금 ${fmtMoney(MGR_DRAFT2.fee[rd])} 받음`,
+          `😢 2차 드래프트로 ${p.name} (${mgrPos(p)}, 만 ${p.age}세) ${mgrJ(mgrShort(team.name), "이")} 지명해 갔어요 · 양도금 ${fmtMoney(MGR_DRAFT2.fee[rd])} 받음`,
         );
     }
   }
@@ -610,6 +611,7 @@ function mgrEndOffseason(mgr) {
   const teams = mgrTeams(mgr);
   const news = mgrWaiverRun(mgr); // 새 시즌 보고서에 붙일 겨울 소식 (내 구단 것만). 웨이버 결과 먼저 (waiver.js)
   news.push(...mgrWinterTrain(mgr)); // winter.js: 교육리그, 마무리 캠프
+  news.push(...mgrOfTrainWinter(mgr)); // outfield.js: 외야 전환 훈련도 캠프에서 한 칸
 
   // 안 잡은 내부 FA: 단장이 알아서 잡거나 시장으로
   if (my) {
@@ -644,7 +646,7 @@ function mgrEndOffseason(mgr) {
         const comp = mgrOvr(p) >= 62 ? mgrCompPick(to, p) : null;
         if (comp) {
           my.players.push(comp);
-          news.push(`🔁 보상선수 ${comp.name} (${comp.pos}, 만 ${comp.age}세) 합류`);
+          news.push(`🔁 보상선수 ${comp.name} (${mgrPos(comp)}, 만 ${comp.age}세) 합류`);
         }
       }
     }
@@ -664,7 +666,7 @@ function mgrEndOffseason(mgr) {
       const p = mgrRookie(mgr, team, rd, i, team === my && O.draft !== "direct" ? O.draft : "best");
       p.rk = mgr.year; // 올해 뽑은 신인은 바로 방출하지 않음
       team.players.push(p);
-      if (team === my) picked.push(`${p.name} (${p.pos}, 만 ${p.age}세)`);
+      if (team === my) picked.push(`${p.name} (${mgrPos(p)}, 만 ${p.age}세)`);
     });
   }
   if (picked.length) news.push(`🎓 신인 지명: ${picked.join(", ")}`);

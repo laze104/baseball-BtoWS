@@ -34,8 +34,11 @@ function mgrLoad() {
     for (const p of t.players) {
       if (p.mil === undefined) p.mil = mgrMilInit(p, ((p.id * 37) % 100) / 100); // 병역이 없던 저장
       if (p.ovr0 === undefined) p.ovr0 = mgrOvr(p);
+      if (p.pos === "외야수" && !p.of) p.of = mgrPickOF(p); // v2.2 전 저장: 외야 주 포지션 정해 줌
     }
+    mgrOfSlots(t); // v2.2 전 저장: 라인업 "외야수" 세 칸 → 좌·중·우
   }
+  mgrOfRealSync(mgr); // outfield.js: 실제 선수는 데이터에 적힌 외야 자리로 (한 번만)
   if (!mgr.fut) mgrFutInit(mgr); // 퓨처스리그가 없던 저장 (v1.08 전): 순위는 지금부터 셈
   // 첫해라 작년 기록이 없던 저장 (v1.08 전): 한 번만 채우고 바로 저장 (다시 불러와도 숫자 안 바뀌게)
   if (!mgr.histSeed) {
@@ -44,6 +47,26 @@ function mgrLoad() {
   }
   mgrAliasSync(mgr); // owner.js: 팔려서 바뀐 구단 이름
   return mgr;
+}
+
+// 라인업에 옛 "외야수" 칸이 남아 있으면 좌·중·우로 나눔. 제 자리 선수부터, 남는 칸은 중견수 → 우익수 → 좌익수 순
+function mgrOfSlots(t) {
+  const old = (t.lineup || []).filter((s) => s.pos === "외야수");
+  if (!old.length) return;
+  const free = MGR_OF.filter((pos) => !t.lineup.some((s) => s.pos === pos));
+  for (const s of old) {
+    const p = mgrFind(t, s.id);
+    const own = p && free.includes(p.of) ? p.of : null;
+    if (own) {
+      s.pos = own;
+      free.splice(free.indexOf(own), 1);
+    }
+  }
+  for (const pos of ["중견수", "우익수", "좌익수"])
+    if (free.includes(pos)) {
+      const s = old.find((x) => x.pos === "외야수");
+      if (s) s.pos = pos;
+    }
 }
 
 // 지금이 언제인지 (메일·보고서 머리글)
@@ -126,6 +149,7 @@ function mgrCreate(info) {
     trades: [],
     waiver: [],
     prot: { p20: [], p35: [] },
+    ofReal: 1, // 새 리그는 실제 선수 외야 자리가 처음부터 맞음 (outfield.js)
   };
   if (info.look) mgr.look = info.look; // 감독 외모 (v1.16, 고른 경우만. 없으면 이름으로)
   mgrNewLeague(mgr); // season.js
